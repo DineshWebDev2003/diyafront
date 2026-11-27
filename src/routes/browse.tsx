@@ -1,690 +1,249 @@
-import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { ProfileCard } from "@/components/matrimony/ProfileCard";
-import { DashboardLayout } from "@/components/layout/AppLayouts";
-import { useState, useEffect, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { SlidersHorizontal, Loader2, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { useLanguage } from "@/lib/language";
-import { RELIGIONS, CASTES, MOTHER_TONGUES, RELIGION_CASTE_MAP, OPTION_TRANSLATIONS } from "@/data/castes";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-function NotFoundIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="100" cy="80" r="35" fill="#FCE4EC" />
-      <circle cx="100" cy="80" r="35" stroke="#E83F7B" strokeWidth="2" fill="none" />
-      <circle cx="87" cy="73" r="4" fill="#E83F7B" opacity="0.6" />
-      <circle cx="113" cy="73" r="4" fill="#E83F7B" opacity="0.6" />
-      <path d="M88 92 Q100 102 112 92" stroke="#E83F7B" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <path d="M128 128 L175 175" stroke="#E83F7B" strokeWidth="3" strokeLinecap="round" strokeDasharray="8 4" />
-      <circle cx="125" cy="125" r="18" fill="#FFF0F3" />
-      <circle cx="125" cy="125" r="18" stroke="#E83F7B" strokeWidth="2" fill="none" />
-      <path d="M125 118 v14 M118 125 h14" stroke="#E83F7B" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Briefcase, MapPin, RotateCcw } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { apiGet, resolveMedia } from "@/lib/api";
+
+type BrowseSearch = {
+  gender?: string;
+  age_min?: string;
+  age_max?: string;
+  religion?: string;
+  city?: string;
+};
+
+type Member = {
+  userId: number;
+  id: string;
+  name: string;
+  gender?: string;
+  age?: number | null;
+  city?: string | null;
+  profession?: string | null;
+  religion?: string | null;
+  photo?: string | null;
+};
+
+type BrowseResponse = {
+  data: Member[];
+  meta: { current_page: number; last_page: number; total: number };
+};
 
 export const Route = createFileRoute("/browse")({
-  head: () => ({ meta: [{ title: "Browse Profiles — Ungalkalyanam" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({
-    tab: (search.tab as string) || "all",
-  }),
-  component: Browse,
+  validateSearch: (search: Record<string, unknown>): BrowseSearch => search as BrowseSearch,
+  component: BrowsePage,
 });
 
-type FilterType = {
-  gender: string;
-  ageMin: number;
-  ageMax: number;
-  religion: string;
-  caste: string;
-  motherTongue: string;
-  city: string;
-  education: string;
-};
-
-// Reusable Presentation Layout for lists like Search, Saved Profiles, Premium Members, etc.
-type BrowseLayoutProps = {
-  title: string;
-  subtitle: string;
-  members: any[];
-  children?: ReactNode;
-};
-
-export function BrowseLayout({ title, subtitle, members, children }: BrowseLayoutProps) {
-  const { language } = useLanguage();
-  const token = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_token') : null;
-
-  const content = (
-    <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="text-left mb-8">
-        <h1 className="font-display text-2xl font-bold sm:text-4xl">{title}</h1>
-        <p className="text-sm text-muted-foreground mt-2">{subtitle}</p>
-      </div>
-      
-      <div className="grid gap-6 lg:grid-cols-[1fr]">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 animate-fade-in">
-          {members.length > 0 ? (
-            members.map((m, i) => <ProfileCard key={m.id} m={m} index={i} />)
-          ) : (
-            <div className="col-span-full py-12 text-center text-muted-foreground">
-              {language === "ta" ? "சுயவிவரங்கள் எதுவும் கிடைக்கவில்லை." : "No members found."}
-            </div>
-          )}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-
-  if (token) {
-    return <DashboardLayout>{content}</DashboardLayout>;
-  }
-
-  return (
-    <div className="min-h-screen flex flex-col justify-between">
-      <div>
-        <Navbar />
-        {content}
-      </div>
-      <Footer />
-    </div>
-  );
-}
-
-function Browse() {
-  const navigate = useNavigate();
-  const { language, t } = useLanguage();
-  const token = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_token') : null;
-  const { tab: initialTab } = useSearch({ from: "/browse" });
-  const [activeTab, setActiveTab] = useState<"all" | "recommended" | "saved" | "newjoin">(
-    (initialTab as any) || "all"
-  );
+function BrowsePage() {
+  const search = Route.useSearch();
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<FilterType>(() => {
-    let initialGender = "Female";
-    if (token) {
-      const userRaw = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_user') : null;
-      try {
-        const u = userRaw ? JSON.parse(userRaw) : null;
-        if (u?.gender) {
-          initialGender = u.gender.toLowerCase() === 'male' ? 'Female' : 'Male';
-        }
-      } catch {}
-    }
-    return {
-      gender: initialGender,
-      ageMin: 18,
-      ageMax: 60,
-      religion: "",
-      caste: "",
-      motherTongue: "",
-      city: "",
-      education: "",
-    };
-  });
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchKey = JSON.stringify(search);
 
-  const { data: myProfile } = useQuery<any>({
-    queryKey: ["my-profile"],
-    queryFn: () => api.get<any>("/profile"),
-    enabled: !!token,
-  });
-  const loggedInGender = (() => {
-    if (!token) return null;
-    const userRaw = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_user') : null;
-    try {
-      const u = userRaw ? JSON.parse(userRaw) : null;
-      if (u?.gender) return u.gender.toLowerCase() === 'male' ? 'Male' : 'Female';
-    } catch {}
-    return myProfile?.data?.gender ? (myProfile.data.gender.toLowerCase() === "male" ? "Male" : "Female") : null;
-  })();
-  const oppositeGender = loggedInGender === "Male" ? "Female" : loggedInGender === "Female" ? "Male" : null;
-
-  // Auto-set opposite-gender filter only once on initial load
-  const [genderInitialized, setGenderInitialized] = useState(false);
   useEffect(() => {
-    if (genderInitialized) return;
-    if (!token) {
-      setGenderInitialized(true);
-      return;
-    }
-    if (oppositeGender) {
-      setFilters(prev => ({ ...prev, gender: oppositeGender }));
-      setGenderInitialized(true);
-    } else if (myProfile?.data) {
-      setGenderInitialized(true);
-    }
-  }, [token, oppositeGender, myProfile, genderInitialized]);
+    setPage(1);
+  }, [searchKey]);
 
-  const queryParams = new URLSearchParams();
-  queryParams.append("page", page.toString());
-  if (filters.gender) queryParams.append("gender", filters.gender.toLowerCase());
-  if (filters.ageMin) queryParams.append("age_min", filters.ageMin.toString());
-  if (filters.ageMax) queryParams.append("age_max", filters.ageMax.toString());
-  if (filters.religion) queryParams.append("religion", filters.religion);
-  if (filters.caste) queryParams.append("caste", filters.caste);
-  if (filters.motherTongue) queryParams.append("mother_tongue", filters.motherTongue);
-  if (filters.city) queryParams.append("city", filters.city);
-  if (filters.education) queryParams.append("education", filters.education);
-
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["members", filters, activeTab, page],
-    queryFn: () => {
-      if (activeTab === "saved") {
-        return api.get<any>("/saved");
-      }
-      if (activeTab === "recommended") {
-        return api.get<any>(`/members/recommended?page=${page}&per_page=30`);
-      }
-      if (activeTab === "newjoin") {
-        return api.get<any>(`/members/recently-joined?page=${page}&per_page=30`);
-      }
-      return api.get<any>(`/members/browse?${queryParams.toString()}`);
-    },
-    enabled: genderInitialized,
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ["browse", searchKey, page],
+    queryFn: () =>
+      apiGet<BrowseResponse>("/members/browse", {
+        ...search,
+        page,
+        per_page: 12,
+      }),
+    placeholderData: (prev) => prev,
   });
 
-  const members = data?.data || [];
-  const meta = data?.meta || null;
-  const filteredMembers = searchQuery 
-    ? members.filter((m: any) => {
-        const q = searchQuery.toLowerCase();
-        return m.name?.toLowerCase().includes(q) || 
-               m.id?.toLowerCase().includes(q) ||
-               m.community?.toLowerCase().includes(q) ||
-               m.religion?.toLowerCase().includes(q);
-      })
-    : members;
-
-  // Reset page when filters change
-  const handleFilterChange = (newFilters: FilterType) => {
-    setFilters(newFilters);
-    setPage(1);
-  };
+  const chips = [
+    search.gender === "female" ? "Brides" : search.gender === "male" ? "Grooms" : null,
+    search.age_min && search.age_max ? `Age ${search.age_min} – ${search.age_max}` : null,
+    search.religion ?? null,
+    search.city ?? null,
+  ].filter(Boolean) as string[];
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#FAF3EA]">
       <Navbar />
-      
-      {/* App-like Member Header */}
-      <header className="sticky top-16 z-30 glass border-b shadow-sm">
-        <div className="flex h-16 items-center gap-3 px-4 sm:px-6 max-w-7xl mx-auto">
-          {token && (
-            <button 
-              onClick={() => navigate({ to: '/dashboard' })}
-              className="hidden lg:flex p-2 -ml-2 rounded-full hover:bg-muted shrink-0 transition-colors"
-            >
-              <ChevronLeft className="h-5 w-5 text-foreground" />
-            </button>
-          )}
-          <h1 className="font-display text-xl font-bold shrink-0">{language === "ta" ? "வரன்கள்" : "Member"}</h1>
-          <div className="relative flex-1 max-w-md mx-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input 
-              placeholder={language === "ta" ? "தேடுங்கள்..." : "Search members..."}
-              className="h-10 w-full rounded-full bg-muted/50 border border-input pl-10 pr-4 text-sm outline-none focus:ring-1 focus:ring-primary focus:bg-background transition-colors"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <Sheet>
-            <SheetTrigger asChild>
-              <button className={`p-2 rounded-full hover:bg-muted shrink-0 transition-colors lg:hidden ${activeTab !== 'all' ? 'hidden' : ''}`}>
-                <SlidersHorizontal className="h-5 w-5 text-foreground" />
-              </button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-80 sm:w-96 overflow-y-auto">
-              <Filters filters={filters} onChange={handleFilterChange} isLoggedIn={!!token} />
-            </SheetContent>
-          </Sheet>
-        </div>
-      </header>
 
-      <section className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-        <div className="flex border-b overflow-x-auto scrollbar-hide">
-          <button 
-            className={`px-4 py-3 font-medium text-sm transition-colors border-b-2 whitespace-nowrap ${activeTab === 'recommended' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => { setPage(1); setActiveTab('recommended'); navigate({ to: '/browse', search: { tab: 'recommended' } }); }}
+      {/* Header band */}
+      <div className="bg-[linear-gradient(90deg,#4A000E_0%,#740018_100%)] pb-10 pt-24 sm:pb-12 sm:pt-28">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 font-ui text-[13px] font-medium text-[#F5EBDD]/80 transition-colors hover:text-[#F89F4D]"
           >
-            Recommended
-          </button>
-          <button 
-            className={`px-4 py-3 font-medium text-sm transition-colors border-b-2 whitespace-nowrap ${activeTab === 'all' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => { setPage(1); setActiveTab('all'); navigate({ to: '/browse', search: { tab: 'all' } }); }}
-          >
-            All Members
-          </button>
-          <button 
-            className={`px-4 py-3 font-medium text-sm transition-colors border-b-2 whitespace-nowrap ${activeTab === 'saved' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => { setPage(1); setActiveTab('saved'); navigate({ to: '/browse', search: { tab: 'saved' } }); }}
-          >
-            Saved
-          </button>
-          <button 
-            className={`px-4 py-3 font-medium text-sm transition-colors border-b-2 whitespace-nowrap ${activeTab === 'newjoin' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            onClick={() => { setPage(1); setActiveTab('newjoin'); navigate({ to: '/browse', search: { tab: 'newjoin' } }); }}
-          >
-            {language === "ta" ? "புதிய இணைப்புகள்" : "New Join"}
-          </button>
-        </div>
+            <ArrowLeft className="h-4 w-4" />
+            Back to Home
+          </Link>
+          <h1 className="mt-3 font-heading text-2xl font-bold text-[#F5EBDD] sm:text-3xl">
+            Browse <span className="text-[#F89F4D]">Profiles</span>
+          </h1>
 
-        {activeTab === 'all' && (
-          <div className="mt-8 grid gap-6 lg:grid-cols-[280px_1fr]">
-            <aside className="hidden lg:block">
-              <div className="sticky top-24 rounded-2xl border bg-card p-5 shadow-soft">
-                <Filters filters={filters} onChange={handleFilterChange} isLoggedIn={!!token} />
-              </div>
-            </aside>
-            <div>
-              {isLoading ? (
-                <div className="flex h-64 items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              ) : isError ? (
-                <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
-                  <p className="text-muted-foreground">{language === "ta" ? "ஏதோ தவறு ஏற்பட்டது." : "Something went wrong loading profiles."}</p>
-                  <Button variant="outline" size="sm" onClick={() => setPage(1)}>Try again</Button>
-                </div>
-              ) : (
-                <ErrorBoundary>
-                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 animate-fade-in">
-                    {filteredMembers.length > 0 ? (
-                      filteredMembers.map((m: any, i: number) => <ProfileCard key={m.id} m={m} index={i} />)
-                    ) : (
-                      <div className="col-span-full py-20 flex flex-col items-center justify-center text-center">
-                        <div className="mb-4">
-                          <NotFoundIcon className="w-48 h-48 mx-auto" />
-                        </div>
-                        <h3 className="font-display text-lg font-semibold mb-1">
-                          {language === "ta" ? "சுயவிவரங்கள் காணப்படவில்லை" : "No profiles found"}
-                        </h3>
-                        <p className="text-muted-foreground text-sm max-w-sm mb-6">
-                          {searchQuery 
-                            ? (language === "ta" ? `"${searchQuery}" என்ற தேடலுக்கு எந்த வரனும் கிடைக்கவில்லை.` : `We couldn't find any profiles matching "${searchQuery}".`)
-                            : (language === "ta" ? "உங்கள் வடிப்பான்களுக்கு எந்த வரனும் கிடைக்கவில்லை." : "We couldn't find any profiles matching your filters.")}
-                        </p>
-                        <Button 
-                          variant="outline" 
-                          onClick={() => {
-                            setSearchQuery("");
-                            setFilters({ gender: "", ageMin: 18, ageMax: 60, religion: "", caste: "", motherTongue: "", city: "", education: "" });
-                            setPage(1);
-                          }}
-                        >
-                          {language === "ta" ? "தேடலை அகற்று" : "Clear Search & Filters"}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  {/* Pagination */}
-                  {meta && meta.last_page > 1 && (
-                    <Pagination
-                      currentPage={meta.current_page}
-                      lastPage={meta.last_page}
-                      total={meta.total}
-                      perPage={meta.per_page}
-                      onPageChange={setPage}
-                    />
-                  )}
-                </ErrorBoundary>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'recommended' && (
-          <div className="mt-8">
-            {!token ? (
-              <div className="max-w-md mx-auto py-16 px-6 flex flex-col items-center justify-center text-center bg-card rounded-2xl border shadow-soft animate-fade-in">
-                <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                  </svg>
-                </div>
-                <h3 className="font-display text-xl font-bold mb-2">
-                  {language === "ta" ? "உள்நுழையவும்" : "Login Required"}
-                </h3>
-                <p className="text-muted-foreground text-sm mb-6 max-w-xs">
-                  {language === "ta" ? "பரிந்துரைக்கப்பட்ட சுயவிவரங்களைக் காண தயவுசெய்து உங்கள் கணக்கில் உள்நுழையவும்." : "Please log in to view profiles recommended for you based on your partner preferences."}
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
-                  <Button className="w-full" onClick={() => navigate({ to: '/login' })}>
-                    {language === "ta" ? "உள்நுழை" : "Log In"}
-                  </Button>
-                  <Button variant="outline" className="w-full" onClick={() => navigate({ to: '/register' })}>
-                    {language === "ta" ? "பதிவு செய்" : "Register"}
-                  </Button>
-                </div>
-              </div>
-            ) : isLoading ? (
-              <div className="flex h-64 items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : (
-              <ErrorBoundary>
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 animate-fade-in">
-                  {filteredMembers.length > 0 ? (
-                    filteredMembers.map((m: any, i: number) => <ProfileCard key={m.id} m={m} index={i} />)
-                  ) : (
-                    <div className="col-span-full py-16 flex flex-col items-center justify-center text-center">
-                      <div className="mb-4">
-                        <NotFoundIcon className="w-48 h-48 mx-auto" />
-                      </div>
-                      <h3 className="font-display text-lg font-semibold mb-1">
-                        {language === "ta" ? "பரிந்துரைக்கப்பட்ட சுயவிவரங்கள் இல்லை" : "No recommended profiles"}
-                      </h3>
-                      <p className="text-muted-foreground text-sm">
-                        {language === "ta" ? "உங்கள் விருப்பங்களுக்கு பொருந்தக்கூடிய வரன்கள் எதுவும் இல்லை. உங்கள் கணக்கு அமைப்புகளில் உங்கள் விருப்பங்களைப் புதுப்பிக்கவும்." : "No profiles match your partner preferences. Try updating your preferences in your account settings."}
-                      </p>
-                    </div>
-                  )}
-                  {/* Pagination for recommended */}
-                  {meta && meta.last_page > 1 && (
-                    <div className="mt-8">
-                      <Pagination
-                        currentPage={meta.current_page}
-                        lastPage={meta.last_page}
-                        total={meta.total}
-                        perPage={meta.per_page}
-                        onPageChange={setPage}
-                      />
-                    </div>
-                  )}
-                </div>
-              </ErrorBoundary>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'saved' && (
-          <div className="mt-8">
-            {!token ? (
-              <div className="max-w-md mx-auto py-16 px-6 flex flex-col items-center justify-center text-center bg-card rounded-2xl border shadow-soft animate-fade-in">
-                <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-8 h-8">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
-                  </svg>
-                </div>
-                <h3 className="font-display text-xl font-bold mb-2">
-                  {language === "ta" ? "உள்நுழையவும்" : "Login Required"}
-                </h3>
-                <p className="text-muted-foreground text-sm mb-6 max-w-xs">
-                  {language === "ta" ? "நீங்கள் சேமித்த சுயவிவரங்களைக் காண தயவுசெய்து உங்கள் கணக்கில் உள்நுழையவும்." : "Please log in to view and manage your saved/bookmarked profiles."}
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
-                  <Button className="w-full" onClick={() => navigate({ to: '/login' })}>
-                    {language === "ta" ? "உள்நுழை" : "Log In"}
-                  </Button>
-                  <Button variant="outline" className="w-full" onClick={() => navigate({ to: '/register' })}>
-                    {language === "ta" ? "பதிவு செய்" : "Register"}
-                  </Button>
-                </div>
-              </div>
-            ) : isLoading ? (
-              <div className="flex h-64 items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : (
-              <ErrorBoundary>
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 animate-fade-in">
-                  {filteredMembers.length > 0 ? (
-                    filteredMembers.map((m: any, i: number) => <ProfileCard key={m.id} m={m} index={i} />)
-                  ) : (
-                    <div className="col-span-full py-16 flex flex-col items-center justify-center text-center">
-                      <div className="mb-4">
-                        <NotFoundIcon className="w-48 h-48 mx-auto" />
-                      </div>
-                      <h3 className="font-display text-lg font-semibold mb-1">
-                        {language === "ta" ? "சேமிக்கப்பட்ட சுயவிவரங்கள் இல்லை" : "No saved profiles"}
-                      </h3>
-                      <p className="text-muted-foreground text-sm">
-                        {language === "ta" ? "நீங்கள் இன்னும் எந்த சுயவிவரங்களையும் சேமிக்கவில்லை." : "You haven't saved any profiles yet."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </ErrorBoundary>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'newjoin' && (
-          <div className="mt-8">
-            {isLoading ? (
-              <div className="flex h-64 items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : (
-              <ErrorBoundary>
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 animate-fade-in">
-                  {members.length > 0 ? (
-                    members.map((m: any, i: number) => <ProfileCard key={m.id} m={m} index={i} />)
-                  ) : (
-                    <div className="col-span-full py-16 flex flex-col items-center justify-center text-center">
-                      <div className="mb-4">
-                        <NotFoundIcon className="w-48 h-48 mx-auto" />
-                      </div>
-                      <h3 className="font-display text-lg font-semibold mb-1">
-                        {language === "ta" ? "புதிய இணைப்புகள் இல்லை" : "No recent joins"}
-                      </h3>
-                      <p className="text-muted-foreground text-sm">
-                        {language === "ta" ? "சமீபத்தில் புதிய உறுப்பினர்கள் யாரும் சேரவில்லை." : "No new members joined recently."}
-                      </p>
-                    </div>
-                  )}
-                  {/* Pagination for newjoin */}
-                  {meta && meta.last_page > 1 && (
-                    <div className="mt-8">
-                      <Pagination
-                        currentPage={meta.current_page}
-                        lastPage={meta.last_page}
-                        total={meta.total}
-                        perPage={meta.per_page}
-                        onPageChange={setPage}
-                      />
-                    </div>
-                  )}
-                </div>
-              </ErrorBoundary>
-            )}
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-/* ── Pagination Component ── */
-function Pagination({
-  currentPage,
-  lastPage,
-  total,
-  perPage,
-  onPageChange,
-}: {
-  currentPage: number;
-  lastPage: number;
-  total: number;
-  perPage: number;
-  onPageChange: (page: number) => void;
-}) {
-  const { language } = useLanguage();
-
-  const handlePageChange = (newPage: number) => {
-    onPageChange(newPage);
-    // Scroll to top of results
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  return (
-    <div className="mt-8 flex justify-center items-center gap-4">
-      <button
-        onClick={() => handlePageChange(currentPage - 1)}
-        disabled={currentPage <= 1}
-        className="inline-flex h-10 px-4 items-center justify-center gap-1.5 rounded-xl border bg-card text-sm font-semibold transition-colors hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-        aria-label="Previous page"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        {language === "ta" ? "முந்தைய" : "Previous"}
-      </button>
-
-      <span className="text-xs text-muted-foreground font-medium">
-        {language === "ta" ? `பக்கம் ${currentPage} / ${lastPage}` : `Page ${currentPage} of ${lastPage}`}
-      </span>
-
-      <button
-        onClick={() => handlePageChange(currentPage + 1)}
-        disabled={currentPage >= lastPage}
-        className="inline-flex h-10 px-4 items-center justify-center gap-1.5 rounded-xl border bg-card text-sm font-semibold transition-colors hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-        aria-label="Next page"
-      >
-        {language === "ta" ? "அடுத்தது" : "Next"}
-        <ChevronRight className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
-
-function Filters({ filters, onChange, isLoggedIn }: { filters: FilterType; onChange: (f: FilterType) => void; isLoggedIn?: boolean }) {
-  const { language, t } = useLanguage();
-  const [age, setAge] = useState([filters.ageMin, filters.ageMax]);
-
-  const handleGenderChange = (gender: string) => {
-    onChange({ ...filters, gender: filters.gender === gender ? (isLoggedIn ? gender : "") : gender });
-  };
-
-  const handleSelectChange = (key: keyof FilterType, value: string) => {
-    onChange({ ...filters, [key]: value });
-  };
-
-  const applyAgeFilter = () => {
-    onChange({ ...filters, ageMin: age[0], ageMax: age[1] });
-  };
-
-  return (
-    <div className="space-y-5 text-left">
-      <h3 className="font-display text-lg font-semibold">{t("filters")}</h3>
-      
-      {!isLoggedIn && (
-        <Section label={t("lookingFor")}>
-          <div className="flex gap-2">
-            {["Bride", "Groom"].map((x) => {
-              const val = x === "Bride" ? "Female" : "Male";
-              const active = filters.gender === val;
-              return (
-                <button 
-                  key={x} 
-                  onClick={() => handleGenderChange(val)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition-all ${
-                    active ? "border-primary bg-primary/10 text-primary" : "hover:border-primary hover:text-primary"
-                  }`}
+          {chips.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {chips.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-full border border-[#F89F4D]/50 bg-[#F89F4D]/10 px-3 py-1 font-ui text-[12px] font-medium text-[#F89F4D]"
                 >
-                  {x === "Bride" ? t("bride") : t("groom")}
-                </button>
-              );
-            })}
+                  {c}
+                </span>
+              ))}
+              <Link
+                to="/browse"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-ui text-[12px] text-[#F5EBDD]/70 hover:text-[#F5EBDD]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Clear
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Results */}
+      <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-8 sm:px-6">
+        {isLoading && (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-80 animate-pulse rounded-3xl border border-[#E9DACB] bg-white"
+              />
+            ))}
           </div>
-        </Section>
-      )}
+        )}
 
-      <Section label={`${t("age")}: ${age[0]} – ${age[1]} yrs`}>
-        <input 
-          type="range" 
-          min={18} 
-          max={60} 
-          value={age[1]} 
-          onChange={(e) => setAge([age[0], +e.target.value])} 
-          onMouseUp={applyAgeFilter}
-          onTouchEnd={applyAgeFilter}
-          className="w-full accent-primary" 
-        />
-      </Section>
+        {error && (
+          <div className="rounded-3xl border border-[#E9DACB] bg-white p-10 text-center">
+            <p className="font-body text-sm text-[#846E65]">
+              Could not load profiles. Is the backend running?
+            </p>
+            <button
+              onClick={() => refetch()}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#740018] px-6 py-2.5 font-ui text-sm font-semibold text-white hover:bg-[#5C0013]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Retry
+            </button>
+          </div>
+        )}
 
-      <Section label={t("religion")}>
-        <select 
-          className="field" 
-          value={filters.religion} 
-          onChange={(e) => handleSelectChange("religion", e.target.value)}
-        >
-          <option value="">{t("allReligions")}</option>
-          {RELIGIONS.map((r) => <option key={r} value={r}>{language === "ta" ? (OPTION_TRANSLATIONS[r] || r) : r}</option>)}
-        </select>
-      </Section>
+        {!isLoading && !error && data && data.data.length === 0 && (
+          <div className="rounded-3xl border border-[#E9DACB] bg-white p-10 text-center">
+            <p className="font-heading text-lg font-bold text-[#740018]">
+              No profiles match your search
+            </p>
+            <p className="mt-2 font-body text-sm text-[#846E65]">Try widening your filters.</p>
+            <Link
+              to="/browse"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#F89F4D] px-6 py-2.5 font-ui text-sm font-semibold text-[#202020]"
+            >
+              Clear filters
+            </Link>
+          </div>
+        )}
 
-      <Section label={t("caste")}>
-        <select 
-          className="field" 
-          value={filters.caste} 
-          onChange={(e) => handleSelectChange("caste", e.target.value)}
-        >
-          <option value="">{language === "ta" ? "அனைத்து சாதிகள்" : "All Castes"}</option>
-          {(filters.religion ? (RELIGION_CASTE_MAP[filters.religion] || ["Other"]) : CASTES).map((c) => <option key={c} value={c}>{language === "ta" ? (OPTION_TRANSLATIONS[c] || c) : c}</option>)}
-        </select>
-      </Section>
+        {!isLoading && !error && data && data.data.length > 0 && (
+          <>
+            <p className="mb-5 font-body text-sm text-[#846E65]">
+              {data.meta.total} profile{data.meta.total === 1 ? "" : "s"} found
+              {isFetching ? " · updating…" : ""}
+            </p>
 
-      <Section label={t("motherTongue")}>
-        <select 
-          className="field" 
-          value={filters.motherTongue} 
-          onChange={(e) => handleSelectChange("motherTongue", e.target.value)}
-        >
-          <option value="">{t("allTongues")}</option>
-          {MOTHER_TONGUES.map((l) => <option key={l} value={l}>{language === "ta" ? (OPTION_TRANSLATIONS[l] || l) : l}</option>)}
-        </select>
-      </Section>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {data.data.map((m) => (
+                <div
+                  key={m.userId}
+                  className="group overflow-hidden rounded-3xl border border-[#E9DACB] bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl"
+                >
+                  <div className="relative h-64 overflow-hidden bg-[#F5EBDD]">
+                    <img
+                      src={
+                        m.photo
+                          ? resolveMedia(m.photo)
+                          : `/avatar-${m.gender === "female" ? "female" : "male"}.png`
+                      }
+                      alt={m.name}
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallback) return;
+                        img.dataset.fallback = "1";
+                        img.src = `/avatar-${m.gender === "female" ? "female" : "male"}.png`;
+                      }}
+                      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#4A000E]/85 px-2.5 py-1 font-ui text-[10px] font-semibold text-white backdrop-blur-sm">
+                      <BadgeCheck className="h-3 w-3 text-[#F89F4D]" />
+                      Verified
+                    </span>
+                    <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 font-ui text-[10px] font-bold text-[#740018]">
+                      {m.id}
+                    </span>
+                  </div>
 
-      <Section label={t("city")}>
-        <select 
-          className="field" 
-          value={filters.city} 
-          onChange={(e) => handleSelectChange("city", e.target.value)}
-        >
-          <option value="">{t("allCities")}</option>
-          <option value="Chennai">{language === "ta" ? "சென்னை" : "Chennai"}</option>
-          <option value="Bengaluru">{language === "ta" ? "பெங்களூரு" : "Bengaluru"}</option>
-          <option value="Mumbai">{language === "ta" ? "மும்பை" : "Mumbai"}</option>
-          <option value="Delhi">{language === "ta" ? "டெல்லி" : "Delhi"}</option>
-          <option value="Hyderabad">{language === "ta" ? "ஹைதராபாத்" : "Hyderabad"}</option>
-          <option value="Pune">{language === "ta" ? "புனே" : "Pune"}</option>
-        </select>
-      </Section>
+                  <div className="p-4 sm:p-5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-heading text-lg font-bold text-[#202020]">{m.name}</h3>
+                      <span className="font-ui text-sm font-semibold text-[#740018]">
+                        {m.age ? `${m.age} yrs` : ""}
+                      </span>
+                    </div>
 
-      <Section label={t("education")}>
-        <select 
-          className="field" 
-          value={filters.education} 
-          onChange={(e) => handleSelectChange("education", e.target.value)}
-        >
-          <option value="">{t("allDegrees")}</option>
-          <option>B.Tech</option>
-          <option>MBA</option>
-          <option>MBBS</option>
-          <option>M.Tech</option>
-          <option>CA</option>
-        </select>
-      </Section>
+                    <div className="mt-1.5 space-y-1 font-body text-[13px] text-[#846E65]">
+                      <p className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F89F4D]" />
+                        {m.city || "—"}
+                        {m.religion ? ` · ${m.religion}` : ""}
+                      </p>
+                      {m.profession && (
+                        <p className="flex items-center gap-1.5">
+                          <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#F89F4D]" />
+                          {m.profession}
+                        </p>
+                      )}
+                    </div>
 
-      <Button onClick={() => onChange({
-        gender: filters.gender,
-        ageMin: 18,
-        ageMax: 60,
-        religion: "",
-        caste: "",
-        motherTongue: "",
-        city: "",
-        education: "",
-      })} className="w-full border border-rose-200 bg-transparent text-rose-500 hover:bg-rose-50">
-        {t("resetFilters")}
-      </Button>
+                    <Link
+                      to="/login"
+                      className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#740018_0%,#4A000E_100%)] py-2.5 font-ui text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      Login to Connect
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Pagination */}
+            {data.meta.last_page > 1 && (
+              <div className="mt-10 flex items-center justify-center gap-4">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#740018] px-5 py-2.5 font-ui text-sm font-semibold text-[#740018] transition-colors hover:bg-[#740018] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Prev
+                </button>
+                <span className="font-ui text-sm font-medium text-[#846E65]">
+                  Page {data.meta.current_page} of {data.meta.last_page}
+                </span>
+                <button
+                  disabled={page >= data.meta.last_page}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#740018] px-5 py-2.5 font-ui text-sm font-semibold text-[#740018] transition-colors hover:bg-[#740018] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
-}
-
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>{children}</div>;
 }

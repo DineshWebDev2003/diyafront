@@ -1,330 +1,363 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Navbar } from "@/components/layout/Navbar";
-
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/lib/auth";
-import { useState, useEffect, useRef } from "react";
-import { toast } from "sonner";
-import { useLanguage } from "@/lib/language";
-import { useReligions, useCastes, useStates, useCities } from "@/lib/useReferenceData";
-import { MOTHER_TONGUES, OPTION_TRANSLATIONS } from "@/data/castes";
-import { Sparkles, ShieldCheck, Heart, Star, BadgeCheck, Eye, EyeOff, User, Users, Calendar, Phone, Mail, Church, Languages, Lock, MapPin, Loader2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  ArrowRight,
+  Calendar,
+  Eye,
+  EyeOff,
+  Languages,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  User,
+  Users,
+} from "lucide-react";
+import { AuthSecondaryActions, AuthShell } from "@/components/layout/AuthShell";
+import { apiGet, apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/register")({
-  head: () => ({ meta: [{ title: "Register — Ungalkalyanam" }] }),
   component: Register,
 });
 
-function Register() {
-  const { register } = useAuth();
-  const navigate = useNavigate();
-  const { language, t } = useLanguage();
+const PROFILE_FOR_OPTIONS = ["Self", "Son", "Daughter", "Brother", "Sister", "Relative", "Friend"];
+const MOTHER_TONGUES = ["Tamil", "Telugu", "Malayalam", "Kannada", "Hindi", "English", "Urdu", "Marathi"];
 
+function Register() {
   const [profileFor, setProfileFor] = useState("Self");
-  const [gender, setGender] = useState("Female");
+  const [gender, setGender] = useState("female");
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [religion, setReligion] = useState("Hindu");
-  const { data: religions = [] } = useReligions();
-  const religionId = religions.find((r) => r.name === religion)?.id ?? null;
-  const { data: castes = [] } = useCastes(religionId);
-  const [caste, setCaste] = useState("");
+  const [community, setCommunity] = useState("");
   const [motherTongue, setMotherTongue] = useState("Tamil");
-
-  // State & City database reference bindings
-  const { data: states = [] } = useStates();
-  const [selectedState, setSelectedState] = useState("Tamil Nadu");
-  const stateId = states.find((s) => s.name === selectedState)?.id ?? null;
-  const { data: cities = [] } = useCities(stateId);
-  const [selectedCity, setSelectedCity] = useState("");
-
-  const [smokingStatus, setSmokingStatus] = useState("no");
-  const [drinkingStatus, setDrinkingStatus] = useState("no");
-  const [disability, setDisability] = useState("no");
-
+  const [state, setState] = useState("Tamil Nadu");
+  const [city, setCity] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "taken" | "available">("idle");
-  const emailTimer = useRef<ReturnType<typeof setTimeout>>();
+  const { data: religions = [] } = useQuery({
+    queryKey: ["reg-religions"],
+    queryFn: () => apiGet<{ id?: number; name: string }[]>("/reference/religions"),
+  });
+  const religionId = religions.find((r) => r.name === religion)?.id;
 
-  useEffect(() => {
-    if (!email || !email.includes("@")) { setEmailStatus("idle"); return; }
-    setEmailStatus("checking");
-    clearTimeout(emailTimer.current);
-    emailTimer.current = setTimeout(async () => {
-      try {
-        const res = await api.get<{ available: boolean }>(`/auth/check-email?email=${encodeURIComponent(email)}`);
-        setEmailStatus(res.available ? "available" : "taken");
-      } catch {
-        setEmailStatus("idle");
-      }
-    }, 500);
-    return () => clearTimeout(emailTimer.current);
-  }, [email]);
+  const { data: castes = [] } = useQuery({
+    queryKey: ["reg-castes", religionId],
+    queryFn: () =>
+      apiGet<{ name: string }[]>("/reference/castes", religionId ? { religion_id: religionId } : undefined),
+  });
+
+  const { data: states = [] } = useQuery({
+    queryKey: ["reg-states"],
+    queryFn: () => apiGet<{ id?: number; name: string }[]>("/reference/states"),
+  });
+  const stateId = states.find((s) => s.name === state)?.id;
+
+  const { data: cities = [] } = useQuery({
+    queryKey: ["reg-cities", stateId],
+    queryFn: () =>
+      apiGet<{ name: string }[]>("/reference/cities", stateId ? { state_id: stateId } : undefined),
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !password || !confirmPassword || !dob || !phone || !caste || !selectedState || !selectedCity) {
-      toast.error(language === "ta" ? "தயவுசெய்து அனைத்து கட்டாய புலங்களையும் நிரப்பவும்." : "Please fill in all required fields.");
-      return;
-    }
     if (password !== confirmPassword) {
-      toast.error(language === "ta" ? "கடவுச்சொல் பொருத்தமாக இல்லை." : "Passwords do not match.");
+      setError("Passwords do not match.");
       return;
     }
-
-    setSubmitting(true);
+    setLoading(true);
+    setError(null);
     try {
-      const res = await register({
-        name,
-        email,
-        password,
-        password_confirmation: confirmPassword,
-        phone,
-        gender: gender.toLowerCase(),
-        dob,
-        religion,
-        community: caste,
-        mother_tongue: motherTongue,
-        profile_for: profileFor,
-        state: selectedState,
-        city: selectedCity,
-        smoking_status: smokingStatus,
-        drinking_status: drinkingStatus,
-        disability,
+      const data = await apiRequest<{ token?: string }>("/auth/register", {
+        method: "POST",
+        body: {
+          name,
+          email,
+          password,
+          password_confirmation: confirmPassword,
+          phone,
+          gender,
+          dob: dob || undefined,
+          religion,
+          community: community || undefined,
+          mother_tongue: motherTongue,
+          profile_for: profileFor,
+          state,
+          city: city || undefined,
+        },
       });
-
-      toast.success(language === "ta" ? "சுயவிவரம் வெற்றிகரமாக உருவாக்கப்பட்டது!" : "Profile created successfully!", {
-        description: language === "ta" ? "உங்கள் சுயவிவரத்தை முழுமைப்படுத்த தொடரவும்." : "Please complete your profile to get started.",
-        duration: 5000,
-      });
-      sessionStorage.removeItem("ungalkalyanam_profile_popup_dismissed");
-      navigate({ to: "/dashboard" });
+      if (data.token) {
+        localStorage.setItem("auth_token", data.token);
+        window.location.href = "/complete-profile";
+        return;
+      }
+      window.location.href = "/login";
     } catch (err: any) {
-      toast.error(err.message || (language === "ta" ? "பதிவு செய்ய முடியவில்லை. மீண்டும் முயற்சிக்கவும்." : "Registration failed. Please try again."));
+      setError(err.message);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen register-page" style={{ background: "linear-gradient(180deg, #FFFDFB 0%, #FFF6F8 50%, #FFFDFB 100%)" }}>
-      <style>{`.dark .register-page { background: linear-gradient(145deg, #0D0404 0%, #150608 30%, #0D0409 70%, #0D0404 100%) !important; }
-        .dark .register-page .glass-card { background: rgba(13,4,4,0.85) !important; backdrop-filter: blur(12px) !important; border-color: rgba(232,63,123,0.2) !important; }
-        .dark .register-page .glass-card h1, .dark .register-page .glass-card p { color: #f5e6e6 !important; }
-        .dark .register-page .glass-card input, .dark .register-page .glass-card select, .dark .register-page .glass-card .field { background: rgba(30,10,10,0.9) !important; border-color: rgba(232,63,123,0.25) !important; color: #f5e6e6 !important; }
-        .dark .register-page .glass-card input::placeholder { color: #8B6565 !important; }
-      `}</style>
-      <Navbar />
-      <section className="mx-auto grid max-w-6xl items-start px-4 py-8 sm:py-16 sm:px-6 lg:grid-cols-2 lg:gap-12">
-        {/* Left — Image */}
-        <div className="block lg:sticky lg:top-24">
-          <div className="relative">
-            <img src="/form.png" alt="" className="aspect-[16/9] sm:aspect-[4/5] lg:aspect-[4/5] w-full object-cover shadow-elevated rounded-t-[24px] lg:rounded-[24px] rounded-b-none lg:rounded-b-[24px]" />
-            <div className="absolute inset-0 rounded-t-[24px] lg:rounded-[24px] rounded-b-none lg:rounded-b-[24px]" style={{ background: "linear-gradient(0deg, rgba(13,4,4,0.4) 0%, transparent 50%)" }} />
-            <div
-              className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 rounded-[16px] sm:rounded-[24px] p-4 sm:p-5"
-              style={{
-                background: "rgba(255,255,255,0.85)",
-                backdropFilter: "blur(12px)",
-                border: "1px solid rgba(232,63,123,0.12)",
-                boxShadow: "0 8px 32px rgba(232,63,123,0.08)",
-              }}
+    <AuthShell>
+      <h2 className="text-center font-heading text-[24px] font-bold leading-tight text-[#4A000E] sm:text-[28px] lg:text-[#740018]">
+        Start Your Journey!
+      </h2>
+      <p className="mt-1 text-center font-body text-[12.5px] text-[#5E4B43] sm:text-[13px] lg:text-[#846E65]">
+        Create a free account to find your perfect match.
+      </p>
+
+      {error && (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-center text-xs text-red-600 sm:text-sm">
+          {error}
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit} className="mt-4 space-y-2.5 sm:mt-5">
+        {/* Profile For & Gender */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2">
+            <Users className="h-3.5 w-3.5 shrink-0 text-[#7A5C38]" />
+            <select
+              value={profileFor}
+              onChange={(e) => setProfileFor(e.target.value)}
+              aria-label="Profile For"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
             >
-              <p className="font-display text-base sm:text-lg font-semibold leading-snug" style={{ color: "#2D0808" }}>
-                {language === "ta" ? "உங்கள் வாழ்க்கை துணையை இன்றே கண்டறியுங்கள்" : "Start your journey to forever"}
-              </p>
-              <div className="flex items-center gap-1.5 mt-2">
-                <BadgeCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" style={{ color: "#D4AF37" }} />
-                <span className="text-[10px] sm:text-xs font-medium" style={{ color: "#C2185B" }}>
-                  {language === "ta" ? "இலவச பதிவு • 2 நிமிடங்கள்" : "Free registration • 2 minutes"}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-center gap-1.5 text-[10px] sm:text-xs" style={{ color: "#8B6565" }}>
-            {[...Array(5)].map((_, i) => (
-              <Star key={i} className="w-3 h-3 sm:w-3.5 sm:h-3.5" style={{ fill: "#D4AF37", color: "#D4AF37" }} />
+              {PROFILE_FOR_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  For: {opt}
+                </option>
+              ))}
+            </select>
+          </label>
+          <select
+            value={gender}
+            onChange={(e) => setGender(e.target.value)}
+            aria-label="Gender"
+            className="rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2 font-body text-xs text-[#202020] focus:border-[#F89F4D] focus:outline-none"
+          >
+            <option value="female">Bride (Female)</option>
+            <option value="male">Groom (Male)</option>
+          </select>
+        </div>
+
+        {/* Name */}
+        <label className="flex items-center gap-2.5 rounded-xl border border-[#D4AF6A]/80 bg-[#F3E1BE]/70 px-3.5 py-2.5 focus-within:border-[#F89F4D] lg:border-[#E5D9CC] lg:bg-white">
+          <User className="h-4 w-4 shrink-0 text-[#7A5C38]" />
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            placeholder="Full Name"
+            className="w-full bg-transparent font-body text-xs text-[#202020] placeholder:text-[#7A6655] focus:outline-none sm:text-sm"
+          />
+        </label>
+
+        {/* DOB & Phone */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
+            <input
+              type="date"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+              required
+              aria-label="Date of Birth"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
+            />
+          </label>
+          <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2">
+            <Phone className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required
+              placeholder="Mobile Number"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
+            />
+          </label>
+        </div>
+
+        {/* Email */}
+        <label className="flex items-center gap-2.5 rounded-xl border border-[#DECBB8] bg-white/90 px-3.5 py-2.5 focus-within:border-[#F89F4D]">
+          <Mail className="h-4 w-4 shrink-0 text-[#846E65]" />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            placeholder="Email Address"
+            className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none sm:text-sm"
+          />
+        </label>
+
+        {/* Religion, Caste, Mother Tongue */}
+        <div className="grid grid-cols-3 gap-1.5">
+          <select
+            value={religion}
+            onChange={(e) => {
+              setReligion(e.target.value);
+              setCommunity("");
+            }}
+            aria-label="Religion"
+            className="rounded-xl border border-[#DECBB8] bg-white/90 px-2 py-2 font-body text-[11px] text-[#202020] focus:outline-none"
+          >
+            {(religions.length > 0 ? religions : [{ name: "Hindu" }, { name: "Christian" }, { name: "Muslim" }]).map(
+              (r) => (
+                <option key={r.name} value={r.name}>
+                  {r.name}
+                </option>
+              )
+            )}
+          </select>
+
+          <select
+            value={community}
+            onChange={(e) => setCommunity(e.target.value)}
+            aria-label="Community / Caste"
+            className="rounded-xl border border-[#DECBB8] bg-white/90 px-2 py-2 font-body text-[11px] text-[#202020] focus:outline-none"
+          >
+            <option value="">Caste</option>
+            {castes.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
             ))}
-            <span className="ml-1">{language === "ta" ? "5 மில்லியன் உறுப்பினர்களுடன் இணைகிறது" : "Joining 5M+ members"}</span>
-          </div>
-        </div>
+          </select>
 
-        {/* Right — Register form */}
-        <div
-          className="glass-card rounded-b-[24px] lg:rounded-[24px] rounded-t-none lg:rounded-t-[24px] p-6 sm:p-8 -mt-px lg:mt-0"
-          style={{
-            background: "rgba(255,255,255,0.8)",
-            backdropFilter: "blur(12px)",
-            border: "1px solid rgba(232,63,123,0.10)",
-            boxShadow: "0 8px 32px rgba(232,63,123,0.06)",
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center gap-3 mb-6">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl"
-              style={{
-                background: "linear-gradient(135deg, rgba(232,63,123,0.1), rgba(212,175,55,0.1))",
-                border: "1px solid rgba(232,63,123,0.2)",
-              }}
+          <label className="flex items-center gap-1 rounded-xl border border-[#DECBB8] bg-white/90 px-2 py-2">
+            <Languages className="h-3 w-3 shrink-0 text-[#846E65]" />
+            <select
+              value={motherTongue}
+              onChange={(e) => setMotherTongue(e.target.value)}
+              aria-label="Mother Tongue"
+              className="w-full bg-transparent font-body text-[11px] text-[#202020] focus:outline-none"
             >
-              <Heart className="h-5 w-5" style={{ color: "#E83F7B", fill: "rgba(232,63,123,0.2)" }} />
-            </span>
-            <div>
-              <p className="text-xs font-semibold" style={{ color: "#E83F7B" }}>
-                {language === "ta" ? "படி 1/3" : "Step 1 of 3"}
-              </p>
-              <h1 className="font-display text-2xl font-bold" style={{ color: "#2D0808" }}>{t("registerTitle")}</h1>
-              <p className="text-xs" style={{ color: "#8B6565" }}>{t("registerSubtitle")}</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("profileFor")} icon={User}>
-              <select className="field" value={profileFor} onChange={(e) => setProfileFor(e.target.value)}>
-                <option value="Self">{language === "ta" ? "எனக்கு" : "Self"}</option>
-                <option value="Son">{language === "ta" ? "மகனுக்கு" : "Son"}</option>
-                <option value="Daughter">{language === "ta" ? "மகளுக்கு" : "Daughter"}</option>
-                <option value="Brother">{language === "ta" ? "சகோதரனுக்கு" : "Brother"}</option>
-                <option value="Sister">{language === "ta" ? "சகோதரிக்கு" : "Sister"}</option>
-              </select>
-            </Field>
-            <Field label={t("gender")} icon={Users}>
-              <select className="field" value={gender} onChange={(e) => setGender(e.target.value)}>
-                <option value="Female">{language === "ta" ? "பெண்" : "Female"}</option>
-                <option value="Male">{language === "ta" ? "ஆண்" : "Male"}</option>
-              </select>
-            </Field>
-            <Field label={t("fullName")} required icon={User}>
-              <input className="field" placeholder={language === "ta" ? "அடையாள அட்டைப்படி" : "As per ID"} value={name} onChange={(e) => setName(e.target.value)} required />
-            </Field>
-            <Field label={t("dob")} required icon={Calendar}>
-              <input type="date" className="field" value={dob} onChange={(e) => setDob(e.target.value)} required />
-            </Field>
-            <Field label={t("mobile")} required icon={Phone}>
-              <input className="field" placeholder="+91" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-            </Field>
-            <Field label={t("email")} required icon={Mail}>
-              <div className="relative">
-                <input className="field pr-8" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                {emailStatus === "checking" && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
-                {emailStatus === "available" && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-emerald-500 text-xs font-medium">✓</span>}
-              </div>
-              {emailStatus === "taken" && (
-                <p className="mt-1 text-[11px] text-rose-500">{language === "ta" ? "இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது" : "This email is already registered"}</p>
-              )}
-            </Field>
-            <Field label={t("religion")} icon={Church}>
-              <select className="field" value={religion} onChange={(e) => setReligion(e.target.value)}>
-                {(religions.length ? religions.map((r) => r.name) : ["Hindu", "Muslim", "Christian"]).map((r) => (
-                  <option key={r} value={r}>{language === "ta" ? (OPTION_TRANSLATIONS[r] || r) : r}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "சாதி" : "Caste / Community"} required icon={Users}>
-              <select className="field" value={caste} onChange={(e) => setCaste(e.target.value)} required>
-                <option value="">{language === "ta" ? "சாதியைத் தேர்ந்தெடுக்கவும்" : "Select Caste"}</option>
-                {castes.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
-            </Field>
-            <Field label={t("motherTongue")} icon={Languages}>
-              <select className="field" value={motherTongue} onChange={(e) => setMotherTongue(e.target.value)}>
-                {MOTHER_TONGUES.map((l) => <option key={l} value={l}>{language === "ta" ? (OPTION_TRANSLATIONS[l] || l) : l}</option>)}
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "மாநிலம்" : "State"} required icon={MapPin}>
-              <select className="field" value={selectedState} onChange={(e) => { setSelectedState(e.target.value); setSelectedCity(""); }} required>
-                {states.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "மாவட்டம் / நகரம்" : "District / City"} required icon={MapPin}>
-              <select className="field" value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)} required>
-                <option value="">{language === "ta" ? "நகரத்தைத் தேர்ந்தெடுக்கவும்" : "Select City"}</option>
-                {cities.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "புகைப்பிடிப்பவர்" : "Smoker"}>
-              <select className="field" value={smokingStatus} onChange={(e) => setSmokingStatus(e.target.value)}>
-                <option value="no">{language === "ta" ? "இல்லை" : "No"}</option>
-                <option value="yes">{language === "ta" ? "ஆம்" : "Yes"}</option>
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "மது அருந்துபவர்" : "Drinker"}>
-              <select className="field" value={drinkingStatus} onChange={(e) => setDrinkingStatus(e.target.value)}>
-                <option value="no">{language === "ta" ? "இல்லை" : "No"}</option>
-                <option value="yes">{language === "ta" ? "ஆம்" : "Yes"}</option>
-              </select>
-            </Field>
-            <Field label={language === "ta" ? "ஊனமுற்றவர்" : "Disability"}>
-              <select className="field" value={disability} onChange={(e) => setDisability(e.target.value)}>
-                <option value="no">{language === "ta" ? "இல்லை" : "No"}</option>
-                <option value="yes">{language === "ta" ? "ஆம்" : "Yes"}</option>
-              </select>
-            </Field>
-            <Field label={t("password")} required className="sm:col-span-2" icon={Lock}>
-              <div className="relative">
-                <input type={showPassword ? "text" : "password"} className="field pr-10" placeholder={language === "ta" ? "குறைந்தது 8 எழுத்துக்கள்" : "Min 8 characters"} value={password} onChange={(e) => setPassword(e.target.value)} required />
-                <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "#8B6565" }} onClick={() => setShowPassword(!showPassword)} tabIndex={-1}>
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </Field>
-            <Field label={language === "ta" ? "கடவுச்சொல்லை மீண்டும் உள்ளிடவும்" : "Re-enter Password"} required className="sm:col-span-2" icon={Lock}>
-              <div className="relative">
-                <input type={showConfirmPassword ? "text" : "password"} className="field pr-10" placeholder={language === "ta" ? "கடவுச்சொல்லை மீண்டும் உள்ளிடவும்" : "Re-enter password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-                <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "#8B6565" }} onClick={() => setShowConfirmPassword(!showConfirmPassword)} tabIndex={-1}>
-                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </Field>
-            <div className="sm:col-span-2">
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="h-11 w-full rounded-xl font-semibold text-sm shadow-lg transition-all"
-                style={{
-                  background: "linear-gradient(135deg, #E83F7B, #C2185B)",
-                  color: "white",
-                  boxShadow: "0 8px 32px rgba(232,63,123,0.3)",
-                }}
-              >
-                {submitting ? (language === "ta" ? "பதிவு செய்கிறது..." : "Submitting...") : (language === "ta" ? "தொடர்க" : "Continue")}
-              </Button>
-              <p className="mt-4 text-center text-sm" style={{ color: "#8B6565" }}>
-                {t("alreadyHaveAccount")}{" "}
-                <Link to="/login" style={{ color: "#E83F7B" }} className="font-semibold hover:underline">
-                  {t("login")}
-                </Link>
-              </p>
-              <div className="mt-4 flex items-center justify-center gap-4 text-xs" style={{ color: "#8B6565" }}>
-                <span className="flex items-center gap-1"><ShieldCheck className="h-3 w-3" style={{ color: "#D4AF37" }} /> {language === "ta" ? "பாதுகாப்பான" : "Secure"}</span>
-                <span className="flex items-center gap-1"><Sparkles className="h-3 w-3" style={{ color: "#D4AF37" }} /> {language === "ta" ? "இலவசம்" : "Free"}</span>
-              </div>
-            </div>
-          </form>
+              {MOTHER_TONGUES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      </section>
 
-    </div>
-  );
-}
+        {/* State & City */}
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={state}
+            onChange={(e) => {
+              setState(e.target.value);
+              setCity("");
+            }}
+            aria-label="State"
+            className="rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2 font-body text-xs text-[#202020] focus:outline-none"
+          >
+            {(states.length > 0 ? states : [{ name: "Tamil Nadu" }, { name: "Karnataka" }, { name: "Kerala" }]).map(
+              (s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name}
+                </option>
+              )
+            )}
+          </select>
 
-function Field({ label, children, className = "", required, icon: Icon }: { label: string; children: React.ReactNode; className?: string; required?: boolean; icon?: React.ComponentType<{ className?: string }> }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-xs font-medium" style={{ color: "#8B6565" }}>
-        {Icon && <Icon className="inline h-3.5 w-3.5 mr-1 -mt-0.5" style={{ color: "#E83F7B" }} />}
-        {label}
-        {required && <span className="ml-0.5" style={{ color: "#E83F7B" }}>*</span>}
-      </span>
-      {children}
-    </label>
+          <label className="flex items-center gap-1.5 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              aria-label="City"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
+            >
+              <option value="">Select City</option>
+              {cities.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* Password & Confirm */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2.5 focus-within:border-[#F89F4D]">
+            <Lock className="h-4 w-4 shrink-0 text-[#846E65]" />
+            <input
+              type={showPw ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              placeholder="Password (8+ chars)"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
+            />
+          </label>
+          <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2.5 focus-within:border-[#F89F4D]">
+            <input
+              type={showPw ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+              placeholder="Confirm Password"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw(!showPw)}
+              className="shrink-0 text-[#846E65] hover:text-[#740018]"
+              aria-label="Toggle password"
+            >
+              {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </label>
+        </div>
+
+        {/* Terms */}
+        <label className="flex cursor-pointer items-start gap-2 pt-0.5 font-body text-[11.5px] leading-snug text-[#5E4B43]">
+          <input
+            type="checkbox"
+            required
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-[#D4C3B3] accent-[#740018]"
+          />
+          I agree to the Terms of Use & Privacy Policy
+        </label>
+
+        {/* Submit */}
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#5E0012_0%,#740018_50%,#4A000E_100%)] py-2.5 font-ui text-sm font-semibold text-white shadow-[0_8px_20px_rgba(74,0,14,0.35)] transition-all hover:opacity-90 active:scale-[.98] disabled:opacity-60 sm:py-3"
+        >
+          {loading ? "Creating…" : "Register Free"}
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </form>
+
+      <AuthSecondaryActions otpLabel="Register with OTP" />
+
+      <p className="mt-4 text-center font-body text-[12.5px] text-[#3A2B24] sm:text-[13px]">
+        Already have an account?{" "}
+        <Link
+          to="/login"
+          className="font-ui text-[12.5px] font-bold text-[#C97A16] hover:underline sm:text-[13px] lg:text-[#F89F4D]"
+        >
+          Login
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

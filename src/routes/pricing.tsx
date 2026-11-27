@@ -1,229 +1,163 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Button } from "@/components/ui/button";
-import { Check, Crown, Sparkles, Loader2, MessageCircle, Eye, Heart } from "lucide-react";
-import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { ArrowRight, Check, Crown, Eye, Heart, MessageCircle, Sparkles } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { apiGet } from "@/lib/api";
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({ meta: [{ title: "Pricing — Ungalkalyanam" }, { name: "description", content: "Simple plans for every stage of your journey." }] }),
-  component: Pricing,
+  component: PricingPage,
 });
 
-type PlanType = {
-  id: string | number;
-  slug: string;
-  name: string;
-  price: number;
-  period: string;
-  color?: string;
-  popular: boolean | number;
-  features: string[];
-  contact_quota: number;
-  message_quota: number;
-  credits?: number;
-};
-
-function Pricing() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  
-  const { data: plans = [], isLoading } = useQuery<PlanType[]>({
-    queryKey: ["plans"],
-    queryFn: () => api.get<PlanType[]>("/plans"),
+function PricingPage() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["public-plans"],
+    queryFn: () => apiGet<any[] | { data: any[] }>("/plans"),
   });
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      if ((window as any).Razorpay) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  const handlePayment = async (plan: PlanType) => {
-    if (!user) {
-      toast.error("Please login to purchase a plan.");
-      navigate({ to: "/login", search: { redirect: "/pricing" } });
-      return;
-    }
-
-    const res = await loadRazorpayScript();
-    if (!res) {
-      toast.error("Razorpay SDK failed to load. Are you offline?");
-      return;
-    }
-
-    try {
-      // 1. Create Order on Backend
-      const order = await api.post("/payments/create-order", {
-        amount: plan.price,
-        plan_id: plan.id,
-        notes: window.location.origin,
-      });
-
-      // 2. Initialize Razorpay Checkout
-      const options = {
-        key: order.key, // Enter the Key ID generated from the Dashboard
-        amount: order.amount,
-        currency: order.currency,
-        name: "Ungalkalyanam",
-        description: `Payment for ${plan.name} Plan`,
-        order_id: order.order_id,
-        handler: async function (response: any) {
-          try {
-            // 3. Verify Payment on Backend
-            await api.post("/payments/verify", {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              plan_id: plan.id,
-              notes: window.location.origin,
-            });
-            toast.success("Payment successful! Your plan has been upgraded.");
-            navigate({ to: "/dashboard" });
-          } catch (err) {
-            toast.error("Payment verification failed.");
-          }
-        },
-        prefill: {
-          name: user.full_name || "",
-          email: user.email || "",
-          contact: user.mobile || "",
-        },
-        theme: {
-          color: "#e11d48", // rose-600
-        },
-      };
-
-      const paymentObject = new (window as any).Razorpay(options);
-      paymentObject.open();
-    } catch (error: any) {
-      const msg = typeof error === "string" ? error : error?.message || error?.error || "Failed to initiate payment. Please check Razorpay configuration in admin.";
-      console.error("[payment] create-order error:", error);
-      toast.error(msg);
-    }
-  };
+  const plans = Array.isArray(data) ? data : (data?.data ?? []);
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-hidden bg-[linear-gradient(180deg,#4A000E_0%,#5C0012_55%,#3B000B_100%)] text-[#F5EBDD]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-35"
+        style={{ backgroundImage: "url('/hero-bg.svg?v=2')" }}
+      />
+      <img
+        aria-hidden
+        src="/plan-motif.jpg"
+        alt=""
+        className="pointer-events-none absolute -left-16 top-16 h-72 w-72 object-contain opacity-[0.14] mix-blend-screen"
+      />
       <Navbar />
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+
+      <div className="relative z-10 mx-auto max-w-[1240px] px-4 pb-16 pt-28 sm:px-6 lg:px-10">
         <div className="text-center">
-          <p className="text-sm font-medium text-primary">Membership plans</p>
-          <h1 className="mt-2 font-display text-4xl font-bold sm:text-5xl">Pick the plan that fits your journey.</h1>
-          <p className="mt-4 text-muted-foreground">No hidden fees. Cancel anytime.</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F89F4D]/45 bg-[#3B000B]/70 px-3.5 py-1 font-ui text-[11px] font-semibold uppercase tracking-wider text-[#F89F4D]">
+            <Crown className="h-3.5 w-3.5" />
+            Royal Membership
+          </span>
+          <h1 className="mt-3 font-heading text-3xl font-bold text-[#F6DFC4] sm:text-4xl">
+            Membership Plans
+          </h1>
+          <p className="mt-2 font-body text-sm text-[#F5EBDD]/80">
+            Swipe to compare credits, contact views, interests, and direct chat limits
+          </p>
         </div>
-        
-        {isLoading ? (
-          <div className="flex h-64 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="mt-14 grid gap-6 lg:grid-cols-4">
-            {/* Free Plan */}
-            <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              className="relative flex flex-col rounded-3xl border border-dashed bg-card/50 p-8 shadow-soft">
-              <div className="flex items-center gap-2">
-                <Crown className="h-5 w-5 text-muted-foreground" />
-                <h3 className="font-display text-2xl font-bold">Free</h3>
-              </div>
-              <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-display text-5xl font-bold">₹0</span>
-                <span className="text-sm text-muted-foreground">/ forever</span>
-              </div>
-              <div className="mt-6 flex-1 space-y-4">
-                <ul className="space-y-2 text-sm text-left">
-                  <li className="flex items-start gap-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Free tier includes:</li>
-                  <li className="flex items-start gap-2"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Check className="h-3 w-3" /></span>Create your profile</li>
-                  <li className="flex items-start gap-2"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Check className="h-3 w-3" /></span>Upload up to 3 photos</li>
-                  <li className="flex items-start gap-2"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Check className="h-3 w-3" /></span>Browse matches</li>
-                  <li className="flex items-start gap-2"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><Check className="h-3 w-3" /></span>Receive interests</li>
-                </ul>
-                <div className="border-t pt-3 space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground"><Eye className="h-4 w-4" /> Contact views</span>
-                    <span className="font-bold">0</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground"><MessageCircle className="h-4 w-4" /> Chat sends</span>
-                    <span className="font-bold">0</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground"><Heart className="h-4 w-4" /> Interest sends</span>
-                    <span className="font-bold">0</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground">Photos</span>
-                    <span className="font-bold">3</span>
-                  </div>
-                </div>
-              </div>
-              <Button disabled className="mt-8" variant="outline">Current Plan</Button>
-            </motion.div>
-            {plans.map((p, i) => (
-              <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}
-                className={`relative flex flex-col rounded-3xl border bg-card p-8 shadow-soft ${p.popular ? "ring-2 ring-primary shadow-elevated" : ""}`}>
-                {p.popular ? (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full gradient-rose px-3 py-1 text-xs font-semibold text-white shadow-glow">
-                    <Sparkles className="mr-1 inline h-3 w-3" /> Most popular
-                  </span>
-                ) : null}
-                <div className="flex items-center gap-2">
-                  <Crown className={`h-5 w-5 ${p.slug === "platinum" ? "text-rose-500" : p.slug === "gold" ? "text-amber-500" : "text-muted-foreground"}`} />
-                  <h3 className="font-display text-2xl font-bold">{p.name}</h3>
-                </div>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="font-display text-5xl font-bold">₹{p.price}</span>
-                  <span className="text-sm text-muted-foreground">/ {p.period}</span>
-                </div>
-                <div className="mt-6 flex-1 space-y-4">
-                  {p.features && p.features.length > 0 && (
-                    <ul className="space-y-2 text-sm text-left">
-                      <li className="flex items-start gap-2 font-semibold text-primary text-xs uppercase tracking-wide">All plans include:</li>
-                      {p.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Check className="h-3 w-3" /></span>
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div className="border-t pt-3 space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-muted-foreground"><Eye className="h-4 w-4" /> Contact views</span>
-                      <span className="font-bold">{p.contact_quota ?? 0}</span>
+
+        {/* Horizontal Swipeable Cards (styled like Listed Profile Cards) */}
+        <div className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {isLoading
+            ? Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-[430px] w-[84vw] max-w-[330px] shrink-0 snap-center animate-pulse rounded-2xl bg-[#FAF3EA]/15 sm:w-[320px]"
+                />
+              ))
+            : plans.map((plan: any, idx: number) => {
+                const popular = Boolean(plan.popular || plan.is_popular || idx === 1);
+                const credits = Number(plan.credits ?? 0);
+                const contactQuota = Number(plan.contact_quota ?? 0);
+                const messageQuota = Number(plan.message_quota ?? 0);
+                const features: string[] = Array.isArray(plan.features)
+                  ? plan.features
+                  : [
+                      `${credits} Profile Credits (Interests)`,
+                      `${contactQuota} Contact Views`,
+                      `${messageQuota} Direct Member Chats`,
+                      `Valid for ${plan.period || `${plan.duration_days ?? 90} Days`}`,
+                    ];
+
+                return (
+                  <div
+                    key={plan.id}
+                    className={`group relative flex w-[84vw] max-w-[330px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-2xl bg-[#FAF3EA] p-3 text-[#202020] shadow-[0_14px_38px_rgba(0,0,0,0.42)] transition-transform duration-300 hover:-translate-y-1 sm:w-[320px] ${
+                      popular ? "ring-2 ring-[#F89F4D]" : ""
+                    }`}
+                  >
+                    <div>
+                      {/* Card Header Banner (matches profile card image frame) */}
+                      <div
+                        className={`relative rounded-xl p-5 text-center ${
+                          popular
+                            ? "bg-[linear-gradient(135deg,#740018_0%,#4A000E_60%,#2E0008_100%)] text-[#F6DFC4]"
+                            : "bg-[linear-gradient(135deg,#4A000E_0%,#3B000B_100%)] text-[#F5EBDD]"
+                        }`}
+                      >
+                        {popular && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F89F4D] px-3 py-0.5 font-ui text-[10px] font-bold uppercase text-[#2D090F]">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            Best Value
+                          </span>
+                        )}
+                        <h2 className="mt-2 font-heading text-xl font-bold text-[#F6DFC4]">
+                          {plan.name}
+                        </h2>
+                        <p className="mt-1 font-heading text-3xl font-bold text-[#F89F4D]">
+                          ₹{Number(plan.price).toLocaleString("en-IN")}
+                        </p>
+                        <p className="mt-0.5 font-ui text-[11px] text-[#F5EBDD]/75">
+                          {plan.period || `${plan.duration_days ?? 90} Days Validity`}
+                        </p>
+                      </div>
+
+                      {/* Quota Highlights: Credits, Contact Views, Interest / Chat */}
+                      <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
+                          <Heart className="mx-auto h-3.5 w-3.5 text-[#740018]" />
+                          <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
+                            {credits}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Credits
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
+                          <Eye className="mx-auto h-3.5 w-3.5 text-[#740018]" />
+                          <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
+                            {contactQuota}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Contacts
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
+                          <MessageCircle className="mx-auto h-3.5 w-3.5 text-[#740018]" />
+                          <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
+                            {messageQuota}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Chats
+                          </p>
+                        </div>
+                      </div>
+
+                      <ul className="mt-4 space-y-2 px-1">
+                        {features.map((f) => (
+                          <li key={f} className="flex items-start gap-2 text-xs text-[#3A2B24]">
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A47133]" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-muted-foreground"><MessageCircle className="h-4 w-4" /> Chat sends</span>
-                      <span className="font-bold">{p.message_quota ?? 0}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-muted-foreground"><Heart className="h-4 w-4" /> Interest sends</span>
-                      <span className="font-bold">{p.credits ?? "—"}</span>
-                    </div>
+
+                    <Link
+                      to="/register"
+                      className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-colors ${
+                        popular
+                          ? "bg-[#740018] text-white hover:bg-[#5C0013]"
+                          : "border border-[#D4A36A] bg-white text-[#4A000E] hover:bg-[#F89F4D] hover:text-[#2D090F]"
+                      }`}
+                    >
+                      Get Started
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
-                </div>
-                <Button onClick={() => handlePayment(p)} className={`mt-8 ${p.popular ? "gradient-rose text-white shadow-glow" : ""}`} variant={p.popular ? "default" : "outline"}>
-                  Choose {p.name}
-                </Button>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </section>
-      <Footer />
+                );
+              })}
+        </div>
+      </div>
     </div>
   );
 }

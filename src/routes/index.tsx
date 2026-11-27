@@ -1,885 +1,1144 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import {
-  Search, ShieldCheck, Sparkles, Star, ArrowRight, Crown,
-  MessageCircle, Users, BadgeCheck, Heart, CheckCircle2,
-  Gem, MapPin, Phone
+  ArrowRight,
+  BadgeCheck,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  HeartHandshake,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  Play,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Users,
 } from "lucide-react";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Button } from "@/components/ui/button";
-import { ProfileCard } from "@/components/matrimony/ProfileCard";
-import { ProfileCompletionDialog } from "@/components/matrimony/ProfileCompletionDialog";
-import { useLanguage } from "@/lib/language";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { useEffect, useState } from "react";
+import { LogoMark, Navbar } from "@/components/layout/Navbar";
+import { apiGet, resolveMedia } from "@/lib/api";
+
+const AGE_OPTIONS = ["18 - 25", "22 - 30", "26 - 35", "30 - 40", "40 - 50", "50 +"];
+const RELIGION_FALLBACK = ["Any", "Hindu", "Muslim", "Christian", "Sikh", "Jain", "Other"];
+const CITY_FALLBACK = [
+  "Any",
+  "Chennai",
+  "Coimbatore",
+  "Madurai",
+  "Salem",
+  "Trichy",
+  "Tiruppur",
+  "Erode",
+  "Vellore",
+  "Hosur",
+  "Thanjavur",
+  "Tirunelveli",
+];
+
+const FEATURED_PROFILES = [
+  {
+    img: "/avatars/avatar_bride_green.png",
+    name: "Priyanka M.",
+    age: "25",
+    degree: "B.Tech",
+    city: "Chennai",
+  },
+  {
+    img: "/avatars/avatar_groom_maroon.png",
+    name: "Rohan K.",
+    age: "28",
+    degree: "MBA",
+    city: "Bengaluru",
+  },
+  {
+    img: "/avatars/avatar_bride_white.png",
+    name: "Sneha R.",
+    age: "26",
+    degree: "MBBS",
+    city: "Coimbatore",
+  },
+  {
+    img: "/avatar-male.png",
+    name: "Arjun S.",
+    age: "29",
+    degree: "MS",
+    city: "Madurai",
+  },
+  {
+    img: "/avatar-female.png",
+    name: "Divya P.",
+    age: "27",
+    degree: "B.Arch",
+    city: "Trichy",
+  },
+];
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Ungal Kalyanam — Premium Tamil Matrimony Platform" },
-      { name: "description", content: "India's most trusted Tamil matrimony platform. Join 5M+ verified members. Smart matches, secure chats, lasting marriages — that's the Ungal Kalyanam promise." },
-    ],
-    links: [
-      { rel: "icon", type: "image/png", sizes: "96x96", href: "/favicon-96x96.png" },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "shortcut icon", href: "/favicon.ico" },
-      { rel: "apple-touch-icon", sizes: "180x180", href: "/favicon.png" },
-    ],
-  }),
   component: Home,
 });
 
-function Home() {
-  const { user } = useAuth();
-  const { language } = useLanguage();
-  const [showProfilePopup, setShowProfilePopup] = useState(false);
+/* ────────────────────────────────────────────────────────────────
+   Home — Hero Section
+   Mobile  : single-column, couple bleeds right behind text
+   Desktop : 12-col grid, couple center-right, profile cards far-right
+   Refs    : reference-pics/1000329166.png (mobile)
+             reference-pics/1000329167.png (desktop)
+   ──────────────────────────────────────────────────────────────── */
+type FeaturedMember = {
+  userId: number;
+  name: string;
+  gender?: string;
+  age?: number | null;
+  education?: string | null;
+  profession?: string | null;
+  city?: string | null;
+  photo?: string | null;
+  verified?: boolean;
+};
 
-  const { data: profileData } = useQuery<any>({
-    queryKey: ["home-profile-check"],
-    queryFn: () => api.get("/dashboard"),
-    enabled: !!user,
-    retry: false,
-  });
+type PublicPlan = {
+  id: number;
+  name: string;
+  price: number;
+  period?: string;
+  popular?: boolean;
+  credits?: number;
+  contact_quota?: number;
+  message_quota?: number;
+  features?: string[];
+  is_active?: boolean;
+};
+
+function Home() {
+  const navigate = useNavigate();
+  const [looking, setLooking] = useState("Bride");
+  const [age, setAge] = useState("22 - 30");
+  const [religion, setReligion] = useState("Any");
+  const [city, setCity] = useState("Chennai");
+  const [religionOpts, setReligionOpts] = useState<string[]>(RELIGION_FALLBACK);
+  const [cityOpts, setCityOpts] = useState<string[]>(CITY_FALLBACK);
+  const [featuredProfiles, setFeaturedProfiles] = useState<FeaturedMember[]>([]);
+  const [featuredIdx, setFeaturedIdx] = useState(0);
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
+
+  const visibleCount = Math.min(4, featuredProfiles.length);
+  const visibleFeatured = Array.from({ length: visibleCount }, (_, offset) =>
+    featuredProfiles[(featuredIdx + offset) % featuredProfiles.length]
+  );
 
   useEffect(() => {
-    if (!profileData || !user) return;
-    const dismissed = sessionStorage.getItem("ungalkalyanam_profile_popup_dismissed");
-    const incomplete = profileData.user?.profile_complete === false || (profileData.user?.profile_completion ?? 0) < 100;
-    if (!dismissed && incomplete) {
-      setShowProfilePopup(true);
-    }
-  }, [profileData, user]);
+    apiGet<{ name: string }[]>("/reference/religions")
+      .then((d) => setReligionOpts(["Any", ...d.map((r) => r.name)]))
+      .catch(() => {});
+    apiGet<{ name: string }[]>("/reference/cities")
+      .then((d) => setCityOpts(["Any", ...d.map((c) => c.name)]))
+      .catch(() => {});
+    apiGet<PublicPlan[] | { data?: PublicPlan[] }>("/plans")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res.data ?? []);
+        setPlans(list.filter((p) => p.is_active !== false));
+      })
+      .catch(() => {});
 
-  const { data: featuredData, isLoading: loadingFeatured } = useQuery<{ data: any[] }>({
-    queryKey: ["featured-members-home"],
-    queryFn: () => api.get<{ data: any[] }>("/members/featured?has_photo=1"),
-  });
-  const featuredMembers = featuredData?.data || [];
+    apiGet<{ data?: FeaturedMember[] } | FeaturedMember[]>("/members/featured")
+      .then(async (res) => {
+        const list = Array.isArray(res) ? res : (res.data ?? []);
+        if (list.length >= 4) {
+          setFeaturedProfiles(list);
+        } else {
+          const browse = await apiGet<{ data?: FeaturedMember[] }>("/members/browse", {
+            per_page: 8,
+          });
+          setFeaturedProfiles(browse.data ?? list);
+        }
+      })
+      .catch(() => {
+        apiGet<{ data?: FeaturedMember[] }>("/members/browse", { per_page: 8 })
+          .then((b) => setFeaturedProfiles(b.data ?? []))
+          .catch(() => {});
+      });
+  }, []);
 
-  const { data: fallbackData, isLoading: loadingFallback } = useQuery<{ data: any[] }>({
-    queryKey: ["recently-joined-members-home"],
-    queryFn: () => api.get<{ data: any[] }>("/members/recently-joined"),
-    enabled: featuredMembers.length === 0,
-  });
-  const fallbackMembers = fallbackData?.data || [];
+  const findMatch = () => {
+    const range = age.match(/(\d+)\D+(\d+)/);
+    const single = age.match(/(\d+)/);
+    const age_min = range ? range[1] : single ? single[1] : undefined;
+    const age_max = range ? range[2] : single ? String(Number(single[1]) + 20) : undefined;
+    navigate({
+      to: "/browse",
+      search: {
+        gender: looking === "Bride" ? "female" : looking === "Groom" ? "male" : undefined,
+        age_min,
+        age_max,
+        religion: religion === "Any" ? undefined : religion,
+        city: city === "Any" ? undefined : city,
+      },
+    });
+  };
+  return (
+    <>
+      {/* ══════════════════════  HERO  ══════════════════════ */}
+      <div className="relative overflow-hidden bg-[linear-gradient(180deg,#4A000E_0%,#740018_45%,#8B001D_100%)]">
+        {/* BG art (glows & gold arcs, SVG temple & flowers removed) */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('/hero-bg.svg?v=2')" }}
+        />
 
-  const raw = featuredMembers.length > 0 ? featuredMembers : fallbackMembers;
-  const isLoading = featuredMembers.length > 0 ? loadingFeatured : loadingFallback;
+        {/* Temple backside image — bottom-left on all screens (replaces SVG temple & flowers) */}
+        <div className="pointer-events-none absolute left-0 top-24 z-[3] h-[44%] w-[62%] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0%,black_18%,black_55%,transparent_96%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_18%,black_55%,transparent_96%)] sm:w-[48%] lg:bottom-0 lg:top-auto lg:h-[52%] lg:w-[34%] lg:[mask-image:linear-gradient(to_right,black_35%,transparent_100%)] lg:[-webkit-mask-image:linear-gradient(to_right,black_35%,transparent_100%)]">
+          <img
+            aria-hidden
+            src="/1000329522.webp"
+            alt=""
+            className="h-full w-full select-none object-contain object-left-bottom opacity-45 mix-blend-luminosity lg:opacity-35"
+          />
+        </div>
 
-  const males = raw.filter((m: any) => m.gender?.toLowerCase() === "male" || m.gender?.toLowerCase() === "m");
-  const females = raw.filter((m: any) => m.gender?.toLowerCase() === "female" || m.gender?.toLowerCase() === "f");
-  const shuffledMales = [...males].sort(() => Math.random() - 0.5);
-  const shuffledFemales = [...females].sort(() => Math.random() - 0.5);
-  const pairCount = Math.min(shuffledMales.length, shuffledFemales.length, 4);
-  const paired: any[] = [];
-  for (let i = 0; i < pairCount; i++) {
-    paired.push(shuffledFemales[i], shuffledMales[i]);
-  }
-  const remainder = [...shuffledFemales.slice(pairCount), ...shuffledMales.slice(pairCount)];
-  const displayMembers = paired.length > 0 ? [...paired, ...remainder].slice(0, 8) : raw.slice(0, 8);
+        {/* Gold disc — separate SVG behind couple */}
+        <img
+          aria-hidden
+          src="/gold-disc.svg"
+          alt=""
+          className="pointer-events-none absolute right-[-14%] top-28 z-[4] h-[62vw] max-h-[420px] w-[62vw] max-w-[420px] lg:hidden"
+        />
+        <img
+          aria-hidden
+          src="/gold-disc.svg"
+          alt=""
+          className="pointer-events-none absolute right-[8%] top-36 z-[4] hidden h-[36vw] max-h-[540px] w-[36vw] max-w-[540px] lg:block"
+        />
+
+        {/* Couple image — larger, shifted right, seamless left & bottom fade on mobile */}
+        <div className="pointer-events-none absolute right-[-10%] top-20 z-[5] h-[58%] w-[88%] overflow-hidden max-lg:[mask-image:linear-gradient(to_bottom,black_66%,transparent_100%)] max-lg:[-webkit-mask-image:linear-gradient(to_bottom,black_66%,transparent_100%)] sm:right-[-6%] sm:top-20 sm:h-[66%] sm:w-[76%] lg:right-[2%] lg:top-28 lg:h-[94%] lg:w-[60%]">
+          <div className="h-full w-full max-lg:[mask-image:linear-gradient(to_right,transparent_0%,black_28%,black_100%)] max-lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_28%,black_100%)]">
+            <img
+              src="/couple.png"
+              alt="Happy South Indian Wedding Couple"
+              className="h-full w-full select-none object-cover object-top"
+            />
+          </div>
+        </div>
+
+        {/* Navbar */}
+        <Navbar />
+
+        {/* ── Hero content wrapper ── */}
+        <div className="relative z-20 mx-auto max-w-[1440px] px-4 pb-0 pt-20 sm:px-6 sm:pt-28 lg:px-10 lg:pt-32">
+          {/* ---------- Desktop grid (lg+) ---------- */}
+          <div className="relative z-20 lg:min-h-[88vh]">
+            {/* 3 Floating Profile Cards — desktop only */}
+            <div className="pointer-events-none absolute right-0 top-8 z-[4] hidden flex-col gap-3 lg:flex xl:right-0">
+              <div className="flex justify-end pr-3">
+                <Sparkles className="h-5 w-5 text-[#F89F4D] animate-pulse" />
+              </div>
+              {[
+                { src: "/avatars/avatar_bride_white.png", alt: "Bride" },
+                { src: "/avatars/avatar_groom_maroon.png", alt: "Groom" },
+                { src: "/avatars/avatar_bride_green.png", alt: "Bride" },
+              ].map((av) => (
+                <div
+                  key={av.src}
+                  className="h-24 w-20 overflow-hidden rounded-2xl border-2 border-[#F5EBDD]/40 bg-black/30 shadow-2xl backdrop-blur-md"
+                >
+                  <img
+                    src={av.src}
+                    alt={av.alt}
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Text block — sits on the left, over the couple on mobile */}
+            <div className="relative z-20 flex min-h-[62vh] flex-col justify-start sm:min-h-[70vh] lg:min-h-[88vh] lg:justify-center">
+              <div className="max-w-[340px] sm:max-w-[480px] lg:-mt-48 lg:max-w-[640px]">
+                {/* Eyebrow */}
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <span className="font-ui text-[8px] font-medium tracking-[0.22em] text-[#F5EBDD]/80 sm:text-[11px] sm:tracking-[0.3em] lg:text-xs lg:tracking-[0.35em]">
+                    TRADITION · TRUST · FOREVER
+                  </span>
+                  <span className="inline-block h-px w-10 bg-gradient-to-r from-[#F89F4D] to-transparent sm:w-20" />
+                </div>
+
+                {/* Heading */}
+                <h1 className="mt-7 font-heading font-bold uppercase leading-[1.08] text-[#F5EBDD] sm:mt-8 lg:mt-6">
+                  <span className="block text-[14px] sm:text-lg md:text-2xl lg:text-6xl">
+                    Two Hearts.
+                  </span>
+                  <span className="block text-[#F89F4D] text-[14px] sm:text-lg md:text-2xl lg:text-6xl">
+                    One Beautiful
+                  </span>
+                  <span className="block text-[28px] sm:text-4xl md:text-5xl lg:text-6xl">
+                    Journey.
+                  </span>
+                </h1>
+
+                {/* Subtitle */}
+                <p className="mt-3 max-w-[260px] font-body text-[13px] font-bold leading-snug text-[#F5EBDD]/85 sm:mt-5 sm:max-w-md sm:text-base lg:max-w-xl lg:text-lg lg:leading-relaxed">
+                  Find someone who makes
+                  <br className="lg:hidden" />
+                  your life more beautiful.
+                </p>
+
+                {/* Gold swash */}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 240 14"
+                  className="ml-[30%] mt-1 h-3 w-28 sm:ml-[40%] sm:h-3.5 sm:w-44"
+                >
+                  <path
+                    d="M3 10 C70 3 160 3 237 8"
+                    fill="none"
+                    stroke="#F89F4D"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                {/* CTA buttons */}
+                <div className="mt-4 flex flex-col items-start gap-2 sm:mt-8 sm:flex-row sm:items-center sm:gap-4">
+                  <Link
+                    to="/browse"
+                    className="group inline-flex items-center gap-1.5 rounded-full bg-[#F89F4D] px-3.5 py-1.5 font-ui text-[10px] font-semibold text-[#202020] shadow-lg shadow-[#F89F4D]/25 transition-all hover:bg-[#b58c49] sm:gap-2 sm:px-7 sm:py-3.5 sm:text-sm lg:text-base"
+                  >
+                    Explore Profiles
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1 sm:h-4 sm:w-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#F5EBDD]/60 px-3 py-1.5 font-ui text-[10px] font-medium text-[#F5EBDD] transition-colors hover:border-[#F89F4D] hover:text-[#F89F4D] sm:gap-3 sm:px-6 sm:py-3.5 sm:text-sm lg:text-base"
+                  >
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current sm:h-7 sm:w-7">
+                      <Play className="h-2 w-2 fill-current sm:h-3.5 sm:w-3.5" />
+                    </span>
+                    Watch Our Story
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Search bar — overlaps hero bottom ── */}
+        <div className="relative z-30 -mt-24 px-4 sm:-mt-24 sm:px-6 lg:-mt-36 lg:px-10">
+          <div className="mx-auto w-[82%] max-w-[976px] rounded-[22px] border border-[#E9DACB] bg-[#FAF3EA] p-2 shadow-[0_16px_48px_rgba(0,0,0,0.35)] sm:w-[84%] sm:rounded-[28px] sm:p-4 lg:w-full lg:rounded-full lg:p-3.5">
+            <div className="flex flex-col gap-0.5 lg:flex-row lg:items-center lg:gap-0">
+              {/* I'm looking for */}
+              <SearchField
+                icon={<Users className="h-5 w-5" />}
+                label="I'm looking for"
+                value={looking}
+                options={["Bride", "Groom", "Any"]}
+                onChange={setLooking}
+              />
+              <Divider />
+
+              {/* Age */}
+              <SearchField
+                icon={<Calendar className="h-5 w-5" />}
+                label="Age"
+                value={age}
+                options={AGE_OPTIONS}
+                onChange={setAge}
+              />
+              <Divider />
+
+              {/* Religion */}
+              <SearchField
+                icon={<span className="text-lg font-bold leading-none text-[#740018]">ॐ</span>}
+                label="Religion"
+                value={religion}
+                options={religionOpts}
+                onChange={setReligion}
+              />
+              <Divider />
+
+              {/* Location */}
+              <SearchField
+                icon={<MapPin className="h-5 w-5" />}
+                label="Location"
+                value={city}
+                options={cityOpts}
+                onChange={setCity}
+              />
+
+              {/* Submit */}
+              <button
+                type="button"
+                onClick={findMatch}
+                className="mt-1.5 inline-flex items-center justify-center gap-2 rounded-full bg-[#740018] px-5 py-2 font-ui text-[11px] font-semibold text-white shadow-md transition-all hover:bg-[#5C0013] active:scale-[.97] sm:mt-2 sm:px-8 sm:py-3 sm:text-sm lg:mt-0 lg:ml-2 lg:shrink-0 lg:py-3.5"
+              >
+                <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Find Your Match
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Trust badges ── */}
+        <div className="relative z-20 mx-auto flex max-w-[1440px] flex-nowrap items-center px-3 pb-12 pt-4 text-[#F5EBDD] sm:px-6 sm:pb-14 sm:pt-6 lg:px-10 lg:pb-16">
+          <div className="flex w-full flex-nowrap items-center justify-between gap-1.5 sm:justify-start sm:gap-6">
+            <TrustBadge
+              icon={<Users className="h-5 w-5 sm:h-12 sm:w-12" />}
+              stat="1M+"
+              label="Happy Members"
+            />
+            <span className="block h-7 w-px shrink-0 bg-[#F89F4D]/50 sm:h-14" />
+            <TrustBadge
+              icon={<ShieldCheck className="h-5 w-5 sm:h-12 sm:w-12" />}
+              stat="100%"
+              label="Trusted Platform"
+            />
+            <span className="block h-7 w-px shrink-0 bg-[#F89F4D]/50 sm:h-14" />
+            <TrustBadge
+              icon={<Heart className="h-5 w-5 sm:h-12 sm:w-12" />}
+              stat="Thousands"
+              label="Successful Marriages"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ══════════════════════  WHY CHOOSE US  ══════════════════════ */}
+      <section className="relative overflow-hidden bg-[linear-gradient(180deg,#5C0012_0%,#4A000E_55%,#3B000B_100%)] py-12 sm:py-16 lg:py-20">
+        {/* Subtle mandala / glow BG */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-45"
+          style={{ backgroundImage: "url('/hero-bg.svg')" }}
+        />
+
+        <div className="relative z-10 mx-auto max-w-[1160px] px-4 text-center sm:px-6 lg:px-10">
+          {/* Section heading */}
+          <div className="flex items-center justify-center gap-3 sm:gap-5">
+            <span className="flex items-center gap-1.5">
+              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+            </span>
+            <h2 className="font-heading text-2xl font-semibold text-[#F6DFC4] sm:text-3xl lg:text-[34px]">
+              Why Choose Us?
+            </h2>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+            </span>
+          </div>
+
+          {/* Feature cards */}
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-3 sm:gap-5 lg:gap-7">
+            <FeatureCard
+              icon={<BadgeCheck className="h-8 w-8 stroke-[1.6] text-[#A47133] sm:h-9 sm:w-9" />}
+              title="Verified Profiles"
+              description="100% verified profiles with multi-level background checks."
+            />
+            <FeatureCard
+              icon={<Lock className="h-8 w-8 stroke-[1.6] text-[#A47133] sm:h-9 sm:w-9" />}
+              title={
+                <>
+                  Your Privacy
+                  <br />
+                  Our Priority
+                </>
+              }
+              description="Control who sees your photos, contact info, and profile details."
+            />
+            <FeatureCard
+              icon={<HeartHandshake className="h-8 w-8 stroke-[1.6] text-[#A47133] sm:h-9 sm:w-9" />}
+              title={
+                <>
+                  Built for
+                  <br />
+                  Lasting Bonds
+                </>
+              }
+              description="Designed specifically to help you find meaningful, lifelong relationships."
+            />
+          </div>
+        </div>
+      </section>
+      {/* ══════════════════════  FEATURED PROFILES  ══════════════════════ */}
+      <section className="relative overflow-hidden bg-[linear-gradient(180deg,#3B000B_0%,#4A000E_55%,#340009_100%)] pb-14 pt-6 sm:pb-20 sm:pt-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-40"
+          style={{ backgroundImage: "url('/hero-bg.svg')" }}
+        />
+
+        <div className="relative z-10 mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-10">
+          <div className="flex items-center justify-center gap-3 sm:gap-5">
+            <span className="flex items-center gap-1.5">
+              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+            </span>
+            <h2 className="font-heading text-2xl font-semibold text-[#F6DFC4] sm:text-3xl lg:text-[34px]">
+              Featured Profiles
+            </h2>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-center font-body text-xs text-[#F5EBDD]/80 sm:text-sm">
+            Handpicked matches from our verified community
+          </p>
+
+          {/* 4-card carousel with left & right gold arrows */}
+          <div className="mt-8 flex items-center gap-2 sm:mt-10 sm:gap-4">
+            <button
+              type="button"
+              disabled={featuredProfiles.length === 0}
+              onClick={() =>
+                setFeaturedIdx(
+                  (i) => (i - 1 + featuredProfiles.length) % featuredProfiles.length
+                )
+              }
+              aria-label="Previous profiles"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#F89F4D] transition-colors hover:bg-white/10 hover:text-[#FFD09B] disabled:opacity-40 sm:h-11 sm:w-11"
+            >
+              <ChevronLeft className="h-6 w-6 sm:h-7 sm:w-7" />
+            </button>
+
+            <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+              {visibleFeatured.map((p) => {
+                const imgSrc =
+                  resolveMedia(p.photo) ||
+                  (p.gender === "male" ? "/avatar-male.png" : "/avatar-female.png");
+
+                return (
+                  <div
+                    key={p.userId}
+                    className="group flex flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1"
+                  >
+                    <div className="relative aspect-[4/4.2] overflow-hidden rounded-xl bg-[#EFE2CF]">
+                      <img
+                        src={imgSrc}
+                        alt={p.name}
+                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#FAF3EA]/90 px-2.5 py-0.5 font-ui text-[10px] font-semibold text-[#4A000E] shadow-xs backdrop-blur-xs">
+                        <Check className="h-2.5 w-2.5 text-[#A47133]" />
+                        {p.verified !== false ? "Verified" : "Member"}
+                      </span>
+                    </div>
+                    <div className="px-2 pb-2 pt-3 text-center">
+                      <h3 className="font-heading text-base font-bold text-[#4A000E] sm:text-[17px]">
+                        {p.name}
+                        {p.age ? `, ${p.age}` : ""}
+                      </h3>
+                      <p className="mt-0.5 truncate font-body text-xs text-[#6E564C]">
+                        {[p.education || p.profession, p.city].filter(Boolean).join(", ") ||
+                          "Verified Member"}
+                      </p>
+                      <Link
+                        to="/profiles/$id"
+                        params={{ id: String(p.userId) }}
+                        className="mt-3 inline-flex items-center justify-center rounded-full border border-[#D4A36A] px-5 py-1.5 font-ui text-xs font-semibold text-[#5C2D16] transition-colors hover:border-[#E5A952] hover:bg-[#E5A952] hover:text-[#2D090F]"
+                      >
+                        View Profile
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={featuredProfiles.length === 0}
+              onClick={() =>
+                setFeaturedIdx((i) => (i + 1) % featuredProfiles.length)
+              }
+              aria-label="Next profiles"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#F89F4D] transition-colors hover:bg-white/10 hover:text-[#FFD09B] disabled:opacity-40 sm:h-11 sm:w-11"
+            >
+              <ChevronRight className="h-6 w-6 sm:h-7 sm:w-7" />
+            </button>
+          </div>
+
+          <div className="mt-8 text-center sm:mt-10">
+            <Link
+              to="/profiles"
+              className="inline-flex items-center gap-2 rounded-full bg-[#E5A952] px-8 py-3 font-ui text-sm font-semibold text-[#2D090F] shadow-lg shadow-black/30 transition-all hover:bg-[#F89F4D]"
+            >
+              View More Profiles
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════  SUCCESS STORIES  ══════════════════════ */}
+      <section className="bg-[linear-gradient(180deg,#FFFFFF_0%,#FAF3EA_100%)] py-14 sm:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="flex items-center justify-center gap-4">
+            <span className="h-px w-10 bg-[#F89F4D] sm:w-16" />
+            <h2 className="font-heading text-xl font-bold text-[#740018] sm:text-2xl lg:text-3xl">
+              Success Stories
+            </h2>
+            <span className="h-px w-10 bg-[#F89F4D] sm:w-16" />
+          </div>
+          <p className="mt-3 text-center font-body text-sm text-[#846E65]">
+            Real couples, real forever stories
+          </p>
+
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:mt-10 md:grid-cols-3">
+            {[
+              {
+                quote: "We found each other here and got married within a year. Truly blessed!",
+                names: "Rahul & Priya",
+                place: "Chennai",
+              },
+              {
+                quote: "The verified profiles made everything safe and simple. Highly recommend!",
+                names: "Vignesh & Aarthi",
+                place: "Coimbatore",
+              },
+              {
+                quote: "From our first chat to our wedding — every moment was magical.",
+                names: "Suresh & Kavya",
+                place: "Madurai",
+              },
+            ].map((s) => (
+              <figure
+                key={s.names}
+                className="rounded-3xl border border-[#E9DACB] bg-[#FAF3EA] p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-[#F89F4D]/50 hover:shadow-[0_16px_36px_rgba(116,0,24,0.08)] sm:p-7"
+              >
+                <div className="flex gap-0.5 text-[#F89F4D]">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-4 w-4 fill-current" />
+                  ))}
+                </div>
+                <blockquote className="mt-3 font-body text-sm leading-relaxed text-[#202020]">
+                  “{s.quote}”
+                </blockquote>
+                <figcaption className="mt-4 flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#740018] font-heading text-sm font-bold text-[#F89F4D]">
+                    {s.names.charAt(0)}
+                  </span>
+                  <span>
+                    <span className="block font-ui text-sm font-bold text-[#740018]">
+                      {s.names}
+                    </span>
+                    <span className="font-body text-xs text-[#846E65]">{s.place}</span>
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════  PRICING  ══════════════════════ */}
+      <section
+        id="pricing"
+        className="relative scroll-mt-20 overflow-hidden bg-[linear-gradient(180deg,#4A000E_0%,#5C0012_55%,#3B000B_100%)] py-14 sm:py-20"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-35"
+          style={{ backgroundImage: "url('/hero-bg.svg?v=2')" }}
+        />
+
+        {/* Generated gold mandala motif spread at low opacity */}
+        <img
+          aria-hidden
+          src="/plan-motif.jpg"
+          alt=""
+          className="pointer-events-none absolute -left-16 top-6 z-[1] h-64 w-64 select-none object-contain opacity-[0.14] mix-blend-screen sm:h-80 sm:w-80 lg:left-[3%]"
+        />
+        <img
+          aria-hidden
+          src="/plan-motif.jpg"
+          alt=""
+          className="pointer-events-none absolute -right-16 top-1/3 z-[1] h-72 w-72 rotate-45 select-none object-contain opacity-[0.12] mix-blend-screen sm:h-96 sm:w-96 lg:right-[2%]"
+        />
+        <img
+          aria-hidden
+          src="/plan-motif.jpg"
+          alt=""
+          className="pointer-events-none absolute -bottom-16 left-1/3 z-[1] h-64 w-64 -rotate-12 select-none object-contain opacity-[0.12] mix-blend-screen sm:h-80 sm:w-80"
+        />
+
+        {/* Glowing golden SVG lotus/mandala background behind plans */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1/2 z-[1] h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(248,159,77,0.22)_0%,rgba(248,159,77,0)_70%)] blur-2xl sm:h-[680px] sm:w-[680px]"
+        />
+        <svg
+          aria-hidden
+          viewBox="0 0 800 420"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-[1] w-[96%] max-w-[1100px] -translate-x-1/2 -translate-y-1/2 opacity-20"
+          fill="none"
+        >
+          <circle cx="400" cy="210" r="195" stroke="#F89F4D" strokeWidth="1" strokeDasharray="6 8" />
+          <circle cx="400" cy="210" r="150" stroke="#F89F4D" strokeWidth="0.8" />
+          <circle cx="400" cy="210" r="105" stroke="#F89F4D" strokeWidth="0.6" strokeDasharray="3 6" />
+          <path
+            d="M400 18 L408 38 L428 46 L408 54 L400 74 L392 54 L372 46 L392 38 Z"
+            fill="#F89F4D"
+            opacity="0.7"
+          />
+          <path
+            d="M120 120 Q400 30 680 120"
+            stroke="#F89F4D"
+            strokeWidth="0.9"
+            opacity="0.5"
+          />
+          <path
+            d="M120 300 Q400 390 680 300"
+            stroke="#F89F4D"
+            strokeWidth="0.9"
+            opacity="0.5"
+          />
+        </svg>
+
+        <div className="relative z-10 mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-10">
+          <div className="flex items-center justify-center gap-3 sm:gap-5">
+            <span className="flex items-center gap-1.5">
+              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+            </span>
+            <h2 className="font-heading text-2xl font-semibold text-[#F6DFC4] sm:text-3xl lg:text-[34px]">
+              Membership Plans
+            </h2>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6A46A]" />
+              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#D6A46A] sm:w-24 lg:w-32" />
+            </span>
+          </div>
+          <p className="mt-2.5 text-center font-body text-xs text-[#F5EBDD]/80 sm:text-sm">
+            Choose a plan with verified credits and benefits for your journey to forever
+          </p>
+
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:mt-10 md:grid-cols-3 lg:gap-7">
+            {(plans.length > 0
+              ? plans
+              : [
+                  {
+                    id: 1,
+                    name: "Free",
+                    price: 0,
+                    period: "Forever",
+                    popular: false,
+                    credits: 0,
+                    contact_quota: 0,
+                    message_quota: 5,
+                    features: [
+                      "Create Profile & Upload Photos",
+                      "Browse Verified Profiles",
+                      "Send 5 Interests / Day",
+                      "Basic Partner Preferences",
+                    ],
+                  },
+                  {
+                    id: 2,
+                    name: "Gold",
+                    price: 1999,
+                    period: "3 Months",
+                    popular: true,
+                    credits: 30,
+                    contact_quota: 30,
+                    message_quota: 100,
+                    features: [
+                      "Unlimited Profile Views",
+                      "30 Verified Contact Numbers",
+                      "Direct Chat & Horoscope Match",
+                      "Priority Profile Highlighting",
+                    ],
+                  },
+                  {
+                    id: 3,
+                    name: "Royal Diamond",
+                    price: 4999,
+                    period: "6 Months",
+                    popular: false,
+                    credits: 100,
+                    contact_quota: 100,
+                    message_quota: 500,
+                    features: [
+                      "Everything in Gold Plan",
+                      "Unlimited Contact Views",
+                      "Dedicated Relationship Manager",
+                      "Top Search & Verified Badge",
+                    ],
+                  },
+                ]
+            ).map((plan) => {
+              const features = Array.isArray(plan.features) ? plan.features : [];
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative flex flex-col justify-between rounded-2xl p-6 shadow-[0_16px_42px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1 sm:p-7 ${
+                    plan.popular
+                      ? "border-2 border-[#F89F4D] bg-[radial-gradient(circle_at_50%_20%,#FFF9F0_0%,#F6E8D5_65%,#E8D2BA_100%)] shadow-[0_0_40px_rgba(248,159,77,0.28)]"
+                      : "border border-[#E5C9A8]/50 bg-[#FAF3EA]"
+                  }`}
+                >
+                  {plan.popular && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#F89F4D] px-3.5 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#2D090F] shadow-md">
+                      Best Value
+                    </span>
+                  )}
+
+                  <div>
+                    <h3 className="text-center font-heading text-xl font-bold text-[#4A000E]">
+                      {plan.name}
+                    </h3>
+                    <div className="mt-3 flex items-baseline justify-center gap-1.5">
+                      <span className="font-heading text-3xl font-bold text-[#740018] sm:text-4xl">
+                        ₹{Number(plan.price).toLocaleString("en-IN")}
+                      </span>
+                      <span className="font-body text-xs text-[#6E564C]">
+                        / {plan.period || "3 Months"}
+                      </span>
+                    </div>
+
+                    {/* Credits & Quota Benefits */}
+                    {(Number(plan.credits) > 0 ||
+                      Number(plan.contact_quota) > 0 ||
+                      Number(plan.message_quota) > 0) && (
+                      <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                        {Number(plan.credits) > 0 && (
+                          <span className="rounded-full bg-[#740018]/10 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#740018]">
+                            {plan.credits} Credits
+                          </span>
+                        )}
+                        {Number(plan.contact_quota) > 0 && (
+                          <span className="rounded-full bg-[#F89F4D]/25 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#4A000E]">
+                            {plan.contact_quota} Contacts
+                          </span>
+                        )}
+                        {Number(plan.message_quota) > 0 && (
+                          <span className="rounded-full bg-[#740018]/10 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#740018]">
+                            {plan.message_quota} Messages
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="my-5 h-px bg-[#E5D7C6]" />
+
+                    <ul className="space-y-2.5">
+                      {features.map((feat) => (
+                        <li
+                          key={feat}
+                          className="flex items-start gap-2.5 font-body text-xs text-[#3A2B24] sm:text-[13px]"
+                        >
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A47133]" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    to="/register"
+                    className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-all sm:py-3 sm:text-sm ${
+                      plan.popular
+                        ? "bg-[#740018] text-white shadow-md hover:bg-[#5C0013]"
+                        : "border border-[#740018] text-[#740018] hover:bg-[#740018] hover:text-white"
+                    }`}
+                  >
+                    {plan.price === 0 ? "Get Started" : `Choose ${plan.name}`}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════  CTA BAND  ══════════════════════ */}
+      <section className="relative overflow-hidden bg-[linear-gradient(90deg,#4A000E_0%,#740018_100%)] py-14 sm:py-16 lg:py-20">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{ backgroundImage: "url('/hero-bg.svg')", backgroundSize: "cover" }}
+        />
+        <img
+          aria-hidden
+          src="/1000329522.webp"
+          alt=""
+          className="pointer-events-none absolute bottom-0 left-0 hidden h-full w-auto select-none object-contain opacity-20 mix-blend-luminosity [mask-image:linear-gradient(to_right,black_40%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,black_40%,transparent_100%)] lg:block"
+        />
+        <div className="relative mx-auto flex max-w-[1000px] flex-col items-center px-4 text-center sm:px-6">
+          <h2 className="font-heading text-2xl font-bold text-[#F5EBDD] sm:text-3xl lg:text-4xl">
+            Your Forever Story Starts <span className="text-[#F89F4D]">Here</span>
+          </h2>
+          <p className="mt-3 max-w-xl font-body text-sm text-[#F5EBDD]/85 sm:text-base">
+            Join millions of happy members who found their perfect match with Diya Matrimony — safe,
+            verified and trusted.
+          </p>
+          <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 rounded-full bg-[#F89F4D] px-8 py-3.5 font-ui text-sm font-semibold text-[#202020] shadow-lg transition-all hover:bg-[#e88f3d]"
+            >
+              Register Free
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-2 rounded-full border border-[#F5EBDD]/60 px-8 py-3.5 font-ui text-sm font-medium text-[#F5EBDD] transition-colors hover:border-[#F89F4D] hover:text-[#F89F4D]"
+            >
+              Login
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════  FOOTER  ══════════════════════ */}
+      <footer className="bg-[#2A0A12] pt-12 pb-6 text-[#F5EBDD] sm:pt-16">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          {/* Brand */}
+          <div>
+            <div className="flex items-center gap-2.5">
+              <LogoMark className="h-9 w-auto" />
+              <span className="font-heading text-lg font-semibold text-[#F5EBDD]">
+                Diya Matrimony
+              </span>
+            </div>
+            <p className="mt-3 font-body text-[13px] leading-relaxed text-[#F5EBDD]/65">
+              Trusted by millions to find their perfect match. Safe, verified and made with love.
+            </p>
+            <div className="mt-4 flex gap-3 font-ui text-[11px] font-semibold text-[#F89F4D]">
+              <span>MATCH</span>
+              <span className="text-[#F5EBDD]/40">·</span>
+              <span>CONNECT</span>
+              <span className="text-[#F5EBDD]/40">·</span>
+              <span>MARRY</span>
+            </div>
+          </div>
+
+          {/* Quick links */}
+          <div>
+            <h4 className="font-ui text-xs font-bold uppercase tracking-[0.2em] text-[#F89F4D]">
+              Explore
+            </h4>
+            <ul className="mt-4 space-y-2.5 font-body text-[13px] text-[#F5EBDD]/75">
+              <li>
+                <Link to="/" className="transition-colors hover:text-[#F89F4D]">
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link to="/browse" className="transition-colors hover:text-[#F89F4D]">
+                  Profiles
+                </Link>
+              </li>
+              <li>
+                <Link to={"/about" as never} className="transition-colors hover:text-[#F89F4D]">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={"/success-stories" as never}
+                  className="transition-colors hover:text-[#F89F4D]"
+                >
+                  Success Stories
+                </Link>
+              </li>
+              <li>
+                <Link to={"/help" as never} className="transition-colors hover:text-[#F89F4D]">
+                  Help
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Account */}
+          <div>
+            <h4 className="font-ui text-xs font-bold uppercase tracking-[0.2em] text-[#F89F4D]">
+              Account
+            </h4>
+            <ul className="mt-4 space-y-2.5 font-body text-[13px] text-[#F5EBDD]/75">
+              <li>
+                <Link to="/login" className="transition-colors hover:text-[#F89F4D]">
+                  Login
+                </Link>
+              </li>
+              <li>
+                <Link to="/register" className="transition-colors hover:text-[#F89F4D]">
+                  Register Free
+                </Link>
+              </li>
+              <li>
+                <Link to="/browse" className="transition-colors hover:text-[#F89F4D]">
+                  Search Profiles
+                </Link>
+              </li>
+              <li>
+                <Link to={"/help" as never} className="transition-colors hover:text-[#F89F4D]">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to={"/help" as never} className="transition-colors hover:text-[#F89F4D]">
+                  Terms of Use
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div>
+            <h4 className="font-ui text-xs font-bold uppercase tracking-[0.2em] text-[#F89F4D]">
+              Contact
+            </h4>
+            <ul className="mt-4 space-y-3 font-body text-[13px] text-[#F5EBDD]/75">
+              <li className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#F89F4D]" />
+                12, Anna Salai, Chennai, Tamil Nadu 600002
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Phone className="h-4 w-4 shrink-0 text-[#F89F4D]" />
+                +91 98765 43210
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Mail className="h-4 w-4 shrink-0 text-[#F89F4D]" />
+                support@diyamatrimony.com
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-10 max-w-[1200px] border-t border-[#F5EBDD]/15 px-4 pt-5 sm:px-6">
+          <p className="text-center font-body text-xs text-[#F5EBDD]/55">
+            © {new Date().getFullYear()} Diya Matrimony. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+/* ── Reusable sub-components ── */
+
+function SearchField({
+  icon,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
 
   return (
-    <div className="min-h-screen bg-background">
-      {user && (
-        <ProfileCompletionDialog
-          open={showProfilePopup}
-          onOpenChange={setShowProfilePopup}
-          completionPercent={profileData?.user?.profile_completion ?? 0}
-          missingFields={profileData?.user?.missing_fields ?? []}
-          language={language}
-          isPremium={profileData?.user?.is_premium}
-          currentPhoto={profileData?.user?.photo}
-          gallery={profileData?.user?.gallery}
-        />
+    <div ref={ref} className="relative flex flex-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full cursor-pointer items-center gap-2 rounded-2xl px-2 py-1 text-left transition-colors hover:bg-black/[.04] sm:gap-3 sm:px-3 sm:py-2 lg:rounded-full lg:px-4 lg:py-2"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFE3D3] text-[#740018] sm:h-9 sm:w-9 lg:h-10 lg:w-10">
+          {icon}
+        </span>
+        <span className="flex min-w-0 flex-1 items-center justify-between gap-1">
+          <span className="flex min-w-0 flex-col items-start text-left">
+            <span className="block font-ui text-[10px] font-medium whitespace-nowrap text-[#846E65] sm:text-[11px]">
+              {label}
+            </span>
+            <span className="block truncate text-[11px] font-bold text-[#202020] sm:text-sm">
+              {value}
+            </span>
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-[#846E65] transition-transform sm:h-4 sm:w-4 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </span>
+      </button>
+
+      {open && (
+        <ul className="absolute bottom-full left-0 right-0 z-50 mb-1 max-h-52 overflow-auto rounded-2xl border border-[#E9DACB] bg-white py-1 shadow-[0_16px_48px_rgba(0,0,0,0.25)]">
+          {options.map((opt) => (
+            <li key={opt}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(opt);
+                  setOpen(false);
+                }}
+                className={`block w-full px-4 py-2 text-left font-body text-sm transition-colors ${
+                  opt === value
+                    ? "bg-[#F89F4D]/15 font-semibold text-[#740018]"
+                    : "text-[#202020] hover:bg-[#FAF3EA]"
+                }`}
+              >
+                {opt}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-      <Navbar />
-      <Hero />
-      <Trust />
-      <Featured members={displayMembers} isLoading={isLoading} />
-      <HowItWorks />
-      <Stories />
-      <Membership />
-      <CTA />
-      <Footer />
     </div>
   );
 }
 
-/* ──────────────────────────────────────────
-   HERO — Premium 3-Column Layout
-────────────────────────────────────────── */
-function Hero() {
-  const { language, t } = useLanguage();
-  const isTamil = language === "ta";
+function Divider() {
+  return <div className="mx-2 h-px bg-[#E5D7C6] lg:mx-0 lg:h-9 lg:w-px lg:bg-[#DDCBB8]" />;
+}
 
-  const { data: settings } = useQuery({
-    queryKey: ["site-settings"],
-    queryFn: () => api.get("/settings"),
-  });
-
-  // Floating hearts animation config
-  const hearts = [
-    { x: "15%", y: "10%", size: 20, delay: 0 },
-    { x: "75%", y: "15%", size: 16, delay: 0.8 },
-    { x: "85%", y: "60%", size: 24, delay: 1.6 },
-    { x: "10%", y: "70%", size: 14, delay: 2.4 },
-    { x: "50%", y: "5%", size: 18, delay: 0.4 },
-    { x: "60%", y: "80%", size: 22, delay: 1.2 },
-  ];
-
+function TrustBadge({ icon, stat, label }: { icon: React.ReactNode; stat: string; label: string }) {
   return (
-    <section
-      className="relative overflow-hidden hero-section"
-      style={{
-        background: "linear-gradient(180deg, #FFFDFB 0%, #FFF6F8 50%, #FFFDFB 100%)",
-        minHeight: "90vh",
-      }}
-    >
-      {/* Dark mode override */}
-      <style>{`
-        .dark section.hero-section { background: linear-gradient(145deg, #0D0404 0%, #150608 30%, #0D0409 70%, #0D0404 100%) !important; }
-        .dark .hero-search-card { background: rgba(13,4,4,0.85) !important; border-color: rgba(212,175,55,0.15) !important; }
-        .dark .hero-search-card select { background-color: #1A0808 !important; color: #FFF8E7 !important; border-color: rgba(212,175,55,0.2) !important; }
-        .dark .hero-search-card select option { background-color: #1A0808 !important; color: #FFF8E7 !important; }
-      `}</style>
-
-      {/* Large blurred heart shape background behind couple */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        <div
-          className="absolute"
-          style={{
-            width: "500px",
-            height: "500px",
-            background: "radial-gradient(circle, rgba(232,63,123,0.12) 0%, transparent 70%)",
-            filter: "blur(60px)",
-            borderRadius: "50%",
-            transform: "translate(-10%, -5%)",
-          }}
-        />
-        <div
-          className="absolute"
-          style={{
-            width: "600px",
-            height: "600px",
-            background: "radial-gradient(circle, rgba(212,175,55,0.06) 0%, transparent 60%)",
-            filter: "blur(80px)",
-            borderRadius: "50%",
-            transform: "translate(15%, 10%)",
-          }}
-        />
-        {/* Decorative dots */}
-        <div
-          className="absolute inset-0 opacity-30"
-          style={{
-            backgroundImage: "radial-gradient(circle, rgba(232,63,123,0.08) 1px, transparent 1px)",
-            backgroundSize: "28px 28px",
-          }}
-        />
-      </div>
-
-      {/* Floating hearts */}
-      {hearts.map((h, i) => (
-        <motion.div
-          key={i}
-          className="absolute pointer-events-none z-10"
-          style={{ left: h.x, top: h.y }}
-          animate={{
-            y: [0, -20, 0],
-            opacity: [0.3, 0.7, 0.3],
-            scale: [1, 1.1, 1],
-          }}
-          transition={{
-            repeat: Infinity,
-            duration: 4 + i * 0.5,
-            delay: h.delay,
-            ease: "easeInOut",
-          }}
-        >
-          <Heart
-            className="text-[#E83F7B] drop-shadow-sm"
-            style={{ width: h.size, height: h.size, fill: "rgba(232,63,123,0.15)" }}
-          />
-        </motion.div>
-      ))}
-
-      <div
-        className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 flex flex-col items-center justify-center"
-      >
-        <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-center py-8">
-
-          {/* ─── LEFT COLUMN ─── */}
-          <motion.div
-            initial={{ opacity: 0, x: -40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.7 }}
-            className="flex flex-col items-center lg:items-start gap-5 order-2 lg:order-1"
-          >
-            {/* Welcome badge */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold"
-              style={{
-                background: "linear-gradient(135deg, rgba(232,63,123,0.1), rgba(212,175,55,0.1))",
-                border: "1px solid rgba(232,63,123,0.2)",
-                color: "#E83F7B",
-              }}
-            >
-              <Sparkles className="h-3 w-3" />
-              {isTamil ? "நம்பகமான தமிழ் மணமக்கள் தளம்" : "Premium Tamil Matrimony"}
-            </motion.div>
-
-            {/* Main heading with smile line */}
-            <div className="text-center lg:text-left">
-              <h1
-                className="font-display text-5xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] mb-3"
-                style={{
-                  background: "linear-gradient(135deg, #E83F7B, #C2185B)",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  color: "transparent",
-                }}
-              >
-                {isTamil
-                  ? (settings?.hero_title_ta || "உங்கள் சரியான வாழ்க்கை துணையை கண்டறியுங்கள்")
-                  : (settings?.hero_title_en || "Find Your Perfect Match")}
-              </h1>
-              {/* Smile decorative line */}
-              <svg className="w-48 h-4 mb-4 -ml-0.5" viewBox="0 0 192 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 10.5C28 18 70 18 96 10.5C122 3 164 3 190 10.5" stroke="url(#smileGrad)" strokeWidth="3" strokeLinecap="round" fill="none" />
-                <defs>
-                  <linearGradient id="smileGrad" x1="2" y1="10.5" x2="190" y2="10.5" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#E83F7B" />
-                    <stop offset="1" stopColor="#D4AF37" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <p className="text-sm sm:text-base text-muted-foreground max-w-md leading-relaxed">
-                {isTamil
-                  ? (settings?.hero_subtitle_ta || "5 மில்லியன் சரிபார்க்கப்பட்ட உறுப்பினர்களுடன் உங்கள் வாழ்க்கை துணையை இன்றே கண்டறியுங்கள்.")
-                  : (settings?.hero_subtitle_en || "Your perfect life partner is waiting. Join 5M+ verified members and find your soulmate today.")}
-              </p>
-            </div>
-
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto mt-2">
-              <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
-                <Link
-                  to="/browse"
-                  className="inline-flex items-center gap-2.5 rounded-2xl font-semibold px-7 py-3.5 text-sm transition-all duration-300 shadow-lg"
-                  style={{
-                    background: "linear-gradient(135deg, #D4AF37, #FFD966, #D4AF37)",
-                    color: "#1A0808",
-                    boxShadow: "0 8px 32px rgba(212,175,55,0.35)",
-                  }}
-                >
-                  <Search className="h-4 w-4" />
-                  {isTamil ? "வரன்களை தேடுங்கள்" : "Browse Matches"}
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-2 rounded-2xl font-semibold px-6 py-3.5 text-sm transition-all duration-300"
-                  style={{
-                    border: "1.5px solid rgba(232,63,123,0.3)",
-                    color: "#C2185B",
-                    background: "rgba(232,63,123,0.04)",
-                  }}
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {isTamil ? "இலவசமாக பதிவு செய்க" : "Register Free Today"}
-                </Link>
-              </motion.div>
-            </div>
-
-            {/* Verified members stat card */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="w-full max-w-[240px] rounded-2xl p-5 text-center bg-white/80 dark:bg-card/80"
-              style={{
-                backdropFilter: "blur(12px)",
-                border: "1px solid rgba(232,63,123,0.15)",
-                boxShadow: "0 8px 32px rgba(232,63,123,0.08)",
-              }}
-            >
-              <p className="font-display text-4xl font-bold" style={{ color: "#C2185B" }}>5M+</p>
-              <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" style={{ color: "#D4AF37" }} />
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {isTamil ? "சரிபார்க்கப்பட்ட உறுப்பினர்கள்" : "Verified Members"}
-                </span>
-              </div>
-            </motion.div>
-          </motion.div>
-
-          {/* ─── CENTER COLUMN — Hero Image ─── */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="relative flex flex-col items-center justify-center order-1 lg:order-2"
-          >
-            {/* Soft pink glow behind couple */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div
-                className="rounded-full"
-                style={{
-                  width: "480px",
-                  height: "480px",
-                  background: "radial-gradient(circle, rgba(232,63,123,0.15) 0%, transparent 65%)",
-                  filter: "blur(60px)",
-                }}
-              />
-            </div>
-
-            {/* Image container */}
-            <div className="relative w-full flex items-center justify-center">
-              <motion.img
-                src={settings?.hero_background || "/hero-pair.png"}
-                alt="Find your perfect match"
-                animate={{ y: [0, -8, 0] }}
-                transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }}
-                className="w-full max-w-[500px] lg:max-w-[600px] h-auto object-contain drop-shadow-2xl"
-                style={{
-                  filter: "drop-shadow(0 20px 60px rgba(232,63,123,0.12))",
-                  maxHeight: "500px",
-                  maskImage: "linear-gradient(to bottom, black 75%, transparent 100%)",
-                  WebkitMaskImage: "linear-gradient(to bottom, black 75%, transparent 100%)",
-                }}
-              />
-            </div>
-
-            {/* Verified badge below image */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-              className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2"
-              style={{
-                background: "linear-gradient(135deg, rgba(232,63,123,0.08), rgba(212,175,55,0.08))",
-                border: "1px solid rgba(232,63,123,0.15)",
-                backdropFilter: "blur(8px)",
-              }}
-            >
-              <BadgeCheck className="h-4 w-4" style={{ color: "#D81B60" }} />
-              <span className="text-xs font-semibold" style={{ color: "#D81B60" }}>
-                {isTamil ? "100% சரிபார்க்கப்பட்ட சுயவிவரங்கள்" : "100% Verified Profiles"}
-              </span>
-            </motion.div>
-
-            {/* Trust statement */}
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8 }}
-              className="text-xs text-muted-foreground mt-2 text-center"
-            >
-              {isTamil
-                ? "12 லட்சத்திற்கும் மேற்பட்ட வெற்றிகரமான திருமணங்கள்"
-                : "Trusted by 12 Lakh+ Successful Marriages"}
-            </motion.p>
-          </motion.div>
+    <div className="flex items-center gap-1 sm:gap-3">
+      <div className="shrink-0 text-[#F89F4D]">{icon}</div>
+      <div className="leading-tight">
+        <div className="font-ui text-[10px] font-bold text-[#F5EBDD] sm:text-base">{stat}</div>
+        <div className="font-body text-[8px] whitespace-nowrap text-[#F5EBDD]/70 sm:text-[11px]">
+          {label}
         </div>
-
-        {/* SEARCH BAR — Bottom of hero */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}
-          className="w-full max-w-3xl mx-auto rounded-2xl p-3 hero-search-card"
-          style={{
-            background: "rgba(255,255,255,0.85)",
-            backdropFilter: "blur(12px)",
-            border: "1px solid rgba(232,63,123,0.12)",
-            boxShadow: "0 8px 32px rgba(232,63,123,0.08)",
-          }}
-        >
-          <form className="grid grid-cols-2 md:grid-cols-4 gap-2" onSubmit={(e) => e.preventDefault()}>
-            <select className="h-11 rounded-xl border border-[rgba(232,63,123,0.15)] bg-white px-3 text-sm focus:outline-none text-foreground dark:bg-[#1A0808] dark:text-[#FFF8E7] dark:border-[rgba(212,175,55,0.2)]">
-              <option>{t("lookingFor")}</option>
-              <option>{t("bride")}</option>
-              <option>{t("groom")}</option>
-            </select>
-            <select className="h-11 rounded-xl border border-[rgba(232,63,123,0.15)] bg-white px-3 text-sm focus:outline-none text-foreground dark:bg-[#1A0808] dark:text-[#FFF8E7] dark:border-[rgba(212,175,55,0.2)]">
-              <option>{isTamil ? "வயது 24 - 30" : "Age 24 – 30"}</option>
-              <option>{isTamil ? "வயது 30 - 35" : "Age 30 – 35"}</option>
-              <option>{isTamil ? "வயது 35 - 45" : "Age 35 – 45"}</option>
-            </select>
-            <select className="h-11 rounded-xl border border-[rgba(232,63,123,0.15)] bg-white px-3 text-sm focus:outline-none text-foreground dark:bg-[#1A0808] dark:text-[#FFF8E7] dark:border-[rgba(212,175,55,0.2)]">
-              <option>{isTamil ? "மதம்" : "Religion"}</option>
-              <option>Hindu</option>
-              <option>Muslim</option>
-              <option>Christian</option>
-            </select>
-            <Button asChild className="h-11 rounded-xl font-semibold shadow-lg"
-              style={{ background: "linear-gradient(135deg, #D4AF37, #FFD966, #D4AF37)", color: "#1A0808" }}>
-              <Link to="/browse"><Search className="mr-1.5 h-4 w-4" />{t("find")}</Link>
-            </Button>
-          </form>
-        </motion.div>
       </div>
-    </section>
+    </div>
   );
 }
 
-/* ──────────────────────────────────────────
-   TRUST STRIP
-────────────────────────────────────────── */
-function Trust() {
-  const { language } = useLanguage();
-  const items = [
-    {
-      icon: ShieldCheck,
-      color: "#E91E63",
-      t: language === "ta" ? "100% சரிபார்க்கப்பட்டது" : "100% Verified",
-      d: language === "ta" ? "அனைத்து சுயவிவரங்களும் மொபைல், மின்னஞ்சல் மற்றும் ஐடி மூலம் சரிபார்க்கப்படுகிறது." : "Every profile is verified by mobile, email and government ID.",
-    },
-    {
-      icon: BadgeCheck,
-      color: "#D81B60",
-      t: language === "ta" ? "தனியுரிமைக்கு முன்னுரிமை" : "Privacy First",
-      d: language === "ta" ? "நீங்கள் விரும்பும் வரை உங்கள் தொடர்பு விவரங்கள் ரகசியமாக இருக்கும்." : "Your contact stays private until you choose to share.",
-    },
-    {
-      icon: Sparkles,
-      color: "#C2185B",
-      t: language === "ta" ? "AI பொருத்தம்" : "AI Smart Matching",
-      d: language === "ta" ? "மதிப்புகள் மற்றும் வாழ்க்கை முறையின் அடிப்படையில் பொருத்தமான வரன்கள்." : "AI-driven compatibility based on values & lifestyle preferences.",
-    },
-    {
-      icon: MessageCircle,
-      color: "#AD1457",
-      t: language === "ta" ? "பாதுகாப்பான அரட்டை" : "Secure Chat",
-      d: language === "ta" ? "பயன்பாட்டிற்குள் பாதுகாப்பான மற்றும் வசதியான அரட்டை வசதி." : "End-to-end encrypted messaging within the app.",
-    },
-  ];
-
+function FeatureCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  description: string;
+}) {
   return (
-    <section className="border-y" style={{ borderColor: "rgba(212,175,55,0.15)", background: "linear-gradient(135deg, rgba(212,175,55,0.04), rgba(194,24,91,0.03))" }}>
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-        {items.map((it, idx) => (
-          <motion.div
-            key={it.t}
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: idx * 0.1 }}
-            className="flex items-start gap-3"
-          >
-            <span
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
-              style={{ background: `${it.color}15`, border: `1px solid ${it.color}25` }}
-            >
-              <it.icon className="h-5 w-5" style={{ color: it.color }} />
-            </span>
-            <div className="min-w-0">
-              <p className="font-semibold text-sm">{it.t}</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{it.d}</p>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
-   FEATURED PROFILES
-────────────────────────────────────────── */
-function Featured({ members, isLoading }: { members: any[]; isLoading?: boolean }) {
-  const { language, t } = useLanguage();
-
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <div className="flex items-end justify-between gap-4 mb-2">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <div className="h-0.5 w-8 rounded-full" style={{ background: "linear-gradient(90deg, #D4AF37, #FFD966)" }} />
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#D4AF37" }}>
-              {language === "ta" ? "உங்களுக்காக தேர்ந்தெடுக்கப்பட்டவை" : "Handpicked for you"}
-            </p>
-          </div>
-          <h2 className="font-display text-3xl font-bold sm:text-4xl">{t("featuredProfiles")}</h2>
-        </div>
-        <Button asChild variant="ghost" className="hidden sm:flex hover:text-[#D4AF37] gap-1">
-          <Link to="/browse">{language === "ta" ? "அனைத்தையும் காண்க" : "View all"} <ArrowRight className="h-4 w-4" /></Link>
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-80 rounded-3xl bg-muted animate-pulse" />
-          ))}
-        </div>
-      ) : (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {members.map((m, i) => <ProfileCard key={m.id} m={m} index={i} />)}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
-   HOW IT WORKS
-────────────────────────────────────────── */
-function HowItWorks() {
-  const { language, t } = useLanguage();
-  const steps = [
-    {
-      n: "01",
-      icon: Users,
-      color: "#D4AF37",
-      t: language === "ta" ? "சுயவிவரத்தை உருவாக்கவும்" : "Create Your Profile",
-      d: language === "ta" ? "2 நிமிடங்களில் கணக்கு உருவாக்கி உங்களை சரிபார்க்கவும்." : "Sign up in under 2 minutes and verify your identity securely.",
-    },
-    {
-      n: "02",
-      icon: Search,
-      color: "#C2185B",
-      t: language === "ta" ? "வரன்களைக் கண்டறியவும்" : "Discover Matches",
-      d: language === "ta" ? "புத்திசாலித்தனமான தேர்வுகள் மூலம் பொருத்தமான வரன்களைத் தேடுங்கள்." : "Use smart filters and AI suggestions to find compatible partners.",
-    },
-    {
-      n: "03",
-      icon: Heart,
-      color: "#4A0404",
-      t: language === "ta" ? "பாதுகாப்பாக இணையுங்கள்" : "Connect Securely",
-      d: language === "ta" ? "விருப்பத்தை அனுப்பவும், பாதுகாப்பாக உரையாடவும் மற்றும் சந்திக்கவும்." : "Express interest, chat safely and meet when you're both ready.",
-    },
-  ];
-
-  return (
-    <section className="py-20" style={{ background: "linear-gradient(180deg, transparent, rgba(212,175,55,0.04), transparent)" }}>
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="text-center mb-12">
-          <div className="flex items-center justify-center gap-3 mb-4 ornament">
-            <Gem className="h-4 w-4 text-[#D4AF37]" />
-          </div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37] mb-2">{t("howItWorks")}</p>
-          <h2 className="font-display text-3xl font-bold sm:text-4xl">
-            {language === "ta" ? "3 படிகளில் உங்கள் வாழ்க்கைத்துணை தேடல்" : "Your Journey to Forever in 3 Steps"}
-          </h2>
-          <p className="mt-3 text-muted-foreground max-w-md mx-auto text-sm">
-            {language === "ta" ? "எளிமையான செயல்முறை, நிரந்தர பலன்கள்" : "Simple process, lasting results — we've helped 12L+ couples find their forever."}
-          </p>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-3 relative">
-          {/* Connector lines */}
-          <div className="hidden md:block absolute top-12 left-1/3 right-1/3 h-0.5"
-            style={{ background: "linear-gradient(90deg, #D4AF37, #C2185B, #D4AF37)" }} />
-
-          {steps.map((s, idx) => (
-            <motion.div
-              key={s.n}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.15 }}
-              whileHover={{ y: -6 }}
-              className="rounded-3xl p-8 shadow-soft relative overflow-hidden group"
-              style={{ background: "var(--color-card)", border: "1px solid rgba(212,175,55,0.15)" }}
-            >
-              {/* Hover glow */}
-              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-3xl"
-                style={{ background: `radial-gradient(circle at 50% 0%, ${s.color}08, transparent 70%)` }} />
-
-              <div className="relative z-10">
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="font-display text-5xl font-bold text-shimmer">{s.n}</span>
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl"
-                    style={{ background: `${s.color}12`, border: `1px solid ${s.color}25` }}>
-                    <s.icon className="h-5 w-5" style={{ color: s.color }} />
-                  </span>
-                </div>
-                <h3 className="text-xl font-semibold font-display mb-2">{s.t}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{s.d}</p>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
-   SUCCESS STORIES
-────────────────────────────────────────── */
-function Stories() {
-  const { language, t } = useLanguage();
-  const { data: stories = [], isLoading } = useQuery<any[]>({
-    queryKey: ["home-stories"],
-    queryFn: () => api.get<any[]>("/success-stories"),
-  });
-  const displayStories = stories.slice(0, 3);
-
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <div className="flex items-end justify-between mb-10">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <div className="h-0.5 w-8 rounded-full" style={{ background: "linear-gradient(90deg, #C2185B, #E91E8C)" }} />
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#C2185B]">{t("realStories")}</p>
-          </div>
-          <h2 className="font-display text-3xl font-bold sm:text-4xl">
-            {language === "ta" ? "அன்பு நிலையான உறவாக மாறிய இடம்" : "Where Love Became Forever"}
-          </h2>
-        </div>
-        <Button asChild variant="ghost" className="hidden sm:flex hover:text-[#C2185B] gap-1">
-          <Link to="/success-stories">
-            {language === "ta" ? "அனைத்து கதைகளும்" : "All stories"} <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-3">
-        {isLoading ? (
-          Array.from({ length: 3 }).map((_, idx) => (
-            <div key={idx} className="rounded-3xl bg-muted animate-pulse" style={{ aspectRatio: "4/3" }} />
-          ))
-        ) : (
-          displayStories.map((s: any, idx: number) => (
-            <motion.div
-              key={s.id}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.1 }}
-              whileHover={{ y: -4 }}
-              className="group overflow-hidden rounded-3xl shadow-soft"
-              style={{ border: "1px solid rgba(212,175,55,0.15)", background: "var(--color-card)" }}
-            >
-              <div className="relative aspect-[4/3] overflow-hidden">
-                <img
-                  src={s.photo}
-                  alt={s.couple_name}
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                  style={{ background: "linear-gradient(0deg, rgba(212,175,55,0.20), transparent)" }} />
-                <div className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
-                  style={{ background: "rgba(255,255,255,0.92)", color: "#4A0404" }}>
-                  <MapPin className="h-3 w-3 text-[#C2185B]" /> {s.city}
-                </div>
-              </div>
-              <div className="p-5">
-                <div className="flex items-center gap-1.5 mb-2">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="h-3.5 w-3.5 fill-[#D4AF37] text-[#D4AF37]" />
-                  ))}
-                  <span className="text-xs text-muted-foreground ml-1">
-                    {language === "ta" ? "திருமணம்" : "Married"} {s.date}
-                  </span>
-                </div>
-                <h3 className="font-display text-xl font-semibold mb-2">{s.couple_name}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">"{s.quote}"</p>
-              </div>
-            </motion.div>
-          ))
-        )}
-      </div>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
-   MEMBERSHIP PLANS
-────────────────────────────────────────── */
-function Membership() {
-  const { language } = useLanguage();
-  const { data: plansData, isLoading } = useQuery<any[]>({
-    queryKey: ["home-plans"],
-    queryFn: () => api.get<any[]>("/plans"),
-  });
-
-  const colorMap: Record<string, string> = {
-    rose: "#C2185B", gold: "#D4AF37", emerald: "#059669",
-    blue: "#2563EB", purple: "#7C3AED", slate: "#64748B",
-  };
-
-  const plans = plansData?.map((p: any) => {
-    const hex = colorMap[p.color] || "#D4AF37";
-    return {
-      name: p.name,
-      price: `₹${p.price}`,
-      period: p.period === "Lifetime" ? (language === "ta" ? "வாழ்நாள்" : "Lifetime") : `/ ${p.period.toLowerCase()}`,
-      color: hex,
-      features: Array.isArray(p.features) ? p.features : [],
-      cta: language === "ta" ? "இப்போது சேரவும்" : "Get Started",
-      href: "/pricing",
-      popular: !!p.popular,
-    };
-  }) || [];
-
-  return (
-    <section className="py-20" style={{ background: "linear-gradient(180deg, transparent, rgba(74,4,4,0.03), transparent)" }}>
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="text-center mb-12">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37] mb-2">
-            {language === "ta" ? "திட்டங்கள் & விலைகள்" : "Plans & Pricing"}
-          </p>
-          <h2 className="font-display text-3xl font-bold sm:text-4xl">
-            {language === "ta" ? "உங்களுக்கான சிறந்த திட்டத்தை தேர்வு செய்யவும்" : "Choose Your Perfect Plan"}
-          </h2>
-          <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto">
-            {language === "ta" ? "எல்லா திட்டங்களிலும் 30 நாள் பணம் திரும்ப உத்தரவாதம்" : "All plans include 30-day money-back guarantee. No hidden fees."}
-          </p>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-3">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="rounded-3xl bg-muted animate-pulse h-80" />
-            ))
-          ) : (
-            plans.map((plan, idx) => (
-              <motion.div
-                key={plan.name}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.1 }}
-                whileHover={{ y: -6 }}
-                className={`relative rounded-3xl p-7 shadow-soft overflow-hidden ${plan.popular ? "scale-[1.02]" : ""}`}
-                style={{
-                  background: plan.popular
-                    ? "linear-gradient(145deg, #1A0808, #2A0808)"
-                    : "var(--color-card)",
-                  border: plan.popular
-                    ? `2px solid ${plan.color}`
-                    : `1px solid rgba(212,175,55,0.15)`,
-                }}
-              >
-                {plan.popular && (
-                  <div className="absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-bold text-[#1A0808]"
-                    style={{ background: "linear-gradient(135deg, #D4AF37, #FFD966)" }}>
-                    ✦ {language === "ta" ? "மிகவும் பிரபலம்" : "Most Popular"}
-                  </div>
-                )}
-
-                <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10"
-                  style={{ background: `radial-gradient(circle, ${plan.color}, transparent)`, filter: "blur(20px)" }} />
-
-                <div className="relative z-10">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Crown className="h-5 w-5" style={{ color: plan.color }} />
-                    <span className={`font-display text-lg font-bold ${plan.popular ? "text-white" : ""}`}>
-                      {plan.name}
-                    </span>
-                  </div>
-                  <div className="mb-6">
-                    <span className="font-display text-4xl font-bold" style={{ color: plan.color }}>{plan.price}</span>
-                    <span className={`text-sm ml-1 ${plan.popular ? "text-gray-400" : "text-muted-foreground"}`}>{plan.period}</span>
-                  </div>
-
-                  <ul className="space-y-2.5 mb-7">
-                    {plan.features.map((f: string) => (
-                      <li key={f} className="flex items-center gap-2.5 text-sm">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: plan.color }} />
-                        <span className={plan.popular ? "text-gray-200" : ""}>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Link
-                    to={plan.href}
-                    className="block w-full rounded-2xl py-3 text-center text-sm font-semibold transition-all hover:opacity-90"
-                    style={plan.popular
-                      ? { background: `linear-gradient(135deg, ${plan.color}, #FFD966)`, color: "#1A0808" }
-                      : { background: `${plan.color}12`, border: `1px solid ${plan.color}30`, color: plan.color }
-                    }
-                  >
-                    {plan.cta}
-                  </Link>
-                </div>
-              </motion.div>
-            ))
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
-   CTA BANNER
-────────────────────────────────────────── */
-function CTA() {
-  const { language, t } = useLanguage();
-
-  return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16">
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="relative overflow-hidden rounded-[2rem] p-10 text-white shadow-glow sm:p-16"
-        style={{ background: "linear-gradient(135deg, #4A0404 0%, #7A0A0A 30%, #C2185B 65%, #D4AF37 100%)" }}
-      >
-        {/* Pattern */}
-        <div className="absolute inset-0 opacity-10 pattern-dots" />
-        {/* Radial glow */}
-        <div className="absolute top-0 right-0 w-72 h-72 rounded-full opacity-20"
-          style={{ background: "radial-gradient(circle, #FFD966, transparent)", filter: "blur(40px)" }} />
-
-        <div className="relative grid items-center gap-6 md:grid-cols-2">
-          <div>
-            <p className="text-[#FFD966] text-sm font-semibold mb-2 flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
-              {language === "ta" ? "இன்றே இணையுங்கள்" : "Start Your Journey Today"}
-            </p>
-            <h2 className="font-display text-3xl font-bold sm:text-4xl text-white leading-tight">
-              {language === "ta"
-                ? "உங்களின் வரன் ஒரு சொடுக்கே தூரம்."
-                : "Your Forever Person is One Click Away."}
-            </h2>
-            <p className="mt-3 max-w-md text-white/80 text-sm leading-relaxed">
-              {language === "ta"
-                ? "இன்றே இலவசமாக இணைந்து, ஆயிரக்கணக்கான பொருத்தமான வரன்களைப் பாருங்கள்."
-                : "Join free today and unlock thousands of compatible matches. 12L+ marriages and counting."}
-            </p>
-
-            {/* Trust indicators */}
-            <div className="mt-6 flex flex-wrap gap-4">
-              {[
-                { icon: Users, text: language === "ta" ? "5M+ உறுப்பினர்கள்" : "5M+ Members" },
-                { icon: ShieldCheck, text: language === "ta" ? "100% சரிபார்க்கப்பட்டது" : "100% Verified" },
-                { icon: Phone, text: language === "ta" ? "24/7 ஆதரவு" : "24/7 Support" },
-              ].map((item) => (
-                <div key={item.text} className="flex items-center gap-1.5 text-sm text-white/80">
-                  <item.icon className="h-3.5 w-3.5 text-[#FFD966]" />
-                  {item.text}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row flex-wrap gap-3 md:justify-end">
-            <Link
-              to="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl px-7 py-4 text-sm font-bold transition-all hover:scale-105"
-              style={{ background: "linear-gradient(135deg, #D4AF37, #FFD966)", color: "#1A0808" }}
-            >
-              <Heart className="h-4 w-4" />
-              {t("createFreeProfile")}
-            </Link>
-            <Link
-              to="/pricing"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/30 bg-white/10 px-7 py-4 text-sm font-semibold text-white transition-all hover:bg-white/20"
-            >
-              <Crown className="h-4 w-4 text-[#FFD966]" />
-              {t("viewPlans")}
-            </Link>
-          </div>
-        </div>
-      </motion.div>
-    </section>
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5C9A8]/50 bg-[radial-gradient(circle_at_50%_28%,#FFF9F0_0%,#EFE2CF_58%,#D7C0AA_100%)] px-5 py-6 text-center shadow-[0_14px_38px_rgba(0,0,0,0.34)] transition-transform duration-300 hover:-translate-y-1 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+      <div className="mb-3 flex items-center justify-center">{icon}</div>
+      <h3 className="font-heading text-base font-bold leading-snug text-[#2D090F] sm:text-lg">
+        {title}
+      </h3>
+      <p className="mt-2 max-w-[240px] font-body text-xs leading-relaxed text-[#4A3730] sm:text-[13px]">
+        {description}
+      </p>
+    </div>
   );
 }

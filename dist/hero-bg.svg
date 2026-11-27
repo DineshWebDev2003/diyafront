@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1664 940" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Hero background">
+  <!--
+    Hero background based on bridal silk saree palette from Romantic South Indian Couple Cutout:
+      Deep Wine/Maroon: #4A000E
+      Bridal Crimson Silk: #740018
+      Vibrant Silk Red: #8B001D
+      Silk Glow / Rose: #B81434
+      Temple Gold Zari: #F89F4D
+      Cream Silk: #F5EBDD
+      Charcoal: #202020
+  -->
+  <defs>
+    <linearGradient id="baseGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4A000E"/>
+      <stop offset="45%" stop-color="#740018"/>
+      <stop offset="100%" stop-color="#8B001D"/>
+    </linearGradient>
+    <radialGradient id="roseGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#B81434" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#B81434" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="darkPool" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#202020" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#202020" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="44%" r="76%">
+      <stop offset=".52" stop-color="#202020" stop-opacity="0"/>
+      <stop offset="1" stop-color="#202020" stop-opacity=".5"/>
+    </radialGradient>
+    <linearGradient id="bottomFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#740018" stop-opacity="0"/>
+      <stop offset="1" stop-color="#202020" stop-opacity=".4"/>
+    </linearGradient>
+
+    <g id="flower">
+      <g fill="#F5EBDD">
+        <ellipse rx="10" ry="17" cy="-15"/>
+        <ellipse rx="10" ry="17" cy="-15" transform="rotate(72)"/>
+        <ellipse rx="10" ry="17" cy="-15" transform="rotate(144)"/>
+        <ellipse rx="10" ry="17" cy="-15" transform="rotate(216)"/>
+        <ellipse rx="10" ry="17" cy="-15" transform="rotate(288)"/>
+      </g>
+      <circle r="6" fill="#F89F4D"/>
+    </g>
+
+    <g id="leaf">
+      <path d="M0 0 Q22 -11 44 0 Q22 11 0 0 Z" fill="#F5EBDD" fill-opacity=".85"/>
+      <path d="M0 0 L44 0" stroke="#F89F4D" stroke-width="1" stroke-opacity=".5"/>
+    </g>
+
+    <g id="sparkle">
+      <path d="M0 -20 Q3.5 -3.5 20 0 Q3.5 3.5 0 20 Q-3.5 3.5 -20 0 Q-3.5 -3.5 0 -20 Z" fill="#F89F4D"/>
+    </g>
+  </defs>
+
+  <!-- Base (Derived from bride's saree gradient) -->
+  <rect width="1664" height="940" fill="url(#baseGradient)"/>
+
+  <!-- Warm rose glows -->
+  <ellipse cx="1150" cy="500" rx="660" ry="500" fill="url(#roseGlow)"/>
+  <ellipse cx="520" cy="900" rx="620" ry="270" fill="url(#roseGlow)" opacity=".7"/>
+  <ellipse cx="840" cy="330" rx="520" ry="330" fill="url(#roseGlow)" opacity=".45"/>
+
+  <!-- Dark pools (top-left + top-right corners) -->
+  <ellipse cx="230" cy="90" rx="720" ry="470" fill="url(#darkPool)"/>
+  <ellipse cx="1620" cy="40" rx="430" ry="330" fill="url(#darkPool)" opacity=".9"/>
+  <ellipse cx="90" cy="640" rx="360" ry="380" fill="url(#darkPool)" opacity=".55"/>
+
+  <!-- Gold arcs (right side) -->
+  <g fill="none" stroke="#F89F4D" stroke-linecap="round">
+    <path d="M1462 78 C1560 250 1548 440 1444 585" stroke-opacity=".45" stroke-width="1.6"/>
+    <path d="M1548 178 C1636 330 1630 530 1526 688" stroke-opacity=".25" stroke-width="1.4"/>
+    <path d="M1330 640 C1420 700 1520 720 1620 700" stroke-opacity=".3" stroke-width="1.4"/>
+  </g>
+
+  <!-- Sparkle -->
+  <use href="#sparkle" transform="translate(1596 176) scale(.9)"/>
+
+  <!-- Temple silhouette + trees (bottom-left) -->
+  <g fill="#202020" fill-opacity=".5">
+    <rect x="0" y="862" width="318" height="78"/>
+    <rect x="28" y="802" width="262" height="60"/>
+    <rect x="58" y="748" width="202" height="54"/>
+    <rect x="84" y="700" width="150" height="48"/>
+    <rect x="106" y="656" width="106" height="44"/>
+    <path d="M116 656 Q159 606 202 656 Z"/>
+    <rect x="155" y="586" width="8" height="24"/>
+    <circle cx="159" cy="582" r="7"/>
+    <rect x="156" y="862" width="6" height="78" fill-opacity=".8"/>
+    <circle cx="368" cy="856" r="34"/>
+    <circle cx="424" cy="872" r="25"/>
+    <circle cx="322" cy="874" r="22"/>
+    <rect x="364" y="870" width="7" height="70"/>
+    <rect x="421" y="884" width="6" height="56"/>
+    <rect x="319" y="886" width="5" height="54"/>
+  </g>
+
+  <!-- Vignette -->
+  <rect width="1664" height="940" fill="url(#vignette)"/>
+  <rect y="740" width="1664" height="200" fill="url(#bottomFade)"/>
+
+  <!-- Flowers (bottom-left) -->
+  <g>
+    <use href="#leaf" transform="translate(60 878) rotate(-24) scale(1.5)"/>
+    <use href="#leaf" transform="translate(150 940) rotate(-160) scale(1.4)"/>
+    <use href="#flower" transform="translate(42 902) scale(1.8)"/>
+    <use href="#flower" transform="translate(128 946) scale(1.3)"/>
+    <use href="#flower" transform="translate(-16 962) scale(2.2)"/>
+    <circle cx="176" cy="912" r="7" fill="#F89F4D"/>
+    <circle cx="196" cy="936" r="5" fill="#F89F4D" fill-opacity=".8"/>
+  </g>
+</svg>

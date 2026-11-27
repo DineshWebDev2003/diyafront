@@ -2,19 +2,21 @@ import { defineConfig } from "vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths(),
-    TanStackRouterVite(),
-    react(),
-    tailwindcss(),
-  ],
+  plugins: [TanStackRouterVite(), react(), tailwindcss()],
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test/setup.ts"],
+    css: false,
+    passWithNoTests: true,
+  },
   server: {
     host: true,
   },
   resolve: {
+    tsconfigPaths: true,
     alias: {
       "@": "/src",
     },

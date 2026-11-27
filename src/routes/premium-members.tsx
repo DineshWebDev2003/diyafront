@@ -1,59 +1,75 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { BrowseLayout } from "./browse";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { Loader2 } from "lucide-react";
+import { Check, Crown } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { useLanguage } from "@/lib/language";
+import { apiGet, resolveMedia } from "@/lib/api";
 
 export const Route = createFileRoute("/premium-members")({
-  head: () => ({ meta: [{ title: "Premium Members — Ungalkalyanam" }] }),
-  component: PremiumMembers,
+  component: PremiumMembersPage,
 });
 
-function PremiumMembers() {
-  const { language } = useLanguage();
-  const token = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_token') : null;
-  const userRaw = typeof window !== 'undefined' ? localStorage.getItem('ungalkalyanam_user') : null;
-  
-  let oppositeGender: string | null = null;
-  try {
-    const user = userRaw ? JSON.parse(userRaw) : null;
-    if (user?.gender) {
-      oppositeGender = user.gender.toLowerCase() === 'male' ? 'female' : 'male';
-    }
-  } catch {}
-
-  const { data, isLoading } = useQuery<{ data: any[] }>({
-    queryKey: ["premium-members", oppositeGender],
-    queryFn: () => {
-      const url = oppositeGender 
-        ? `/members/premium?gender=${oppositeGender}`
-        : "/members/premium";
-      return api.get<{ data: any[] }>(url);
-    },
+function PremiumMembersPage() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["members-premium"],
+    queryFn: () => apiGet<{ data?: any[] } | any[]>("/members/premium"),
   });
 
-  const members = data?.data || [];
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex flex-col justify-between">
-        <Navbar />
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-        <Footer />
-      </div>
-    );
-  }
+  const members = Array.isArray(data) ? data : (data?.data ?? []);
 
   return (
-    <BrowseLayout 
-      title={language === "ta" ? "பிரீமியம் வரன்கள்" : "Premium Members"} 
-      subtitle={language === "ta" ? "சரிபார்க்கப்பட்ட சிறப்பு வரன்கள்" : "Verified & highlighted"} 
-      members={members} 
-    />
+    <div className="min-h-screen bg-[linear-gradient(180deg,#3B000B_0%,#4A000E_45%,#2E0008_100%)] text-[#F5EBDD]">
+      <Navbar />
+      <div className="mx-auto max-w-[1240px] px-4 pb-16 pt-24 sm:px-6 lg:px-10">
+        <div className="text-center">
+          <Crown className="mx-auto h-9 w-9 text-[#F89F4D]" />
+          <h1 className="mt-2 font-heading text-3xl font-bold text-[#F6DFC4]">
+            Premium Members
+          </h1>
+          <p className="mt-1 text-xs text-[#F5EBDD]/80 sm:text-sm">
+            Featured & verified premium profiles
+          </p>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {isLoading
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#FAF3EA]/15" />
+              ))
+            : members.map((m: any) => (
+                <div
+                  key={m.userId || m.id}
+                  className="flex flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 text-[#2D090F] shadow-lg"
+                >
+                  <div className="relative aspect-[4/4.2] overflow-hidden rounded-xl bg-[#EFE2CF]">
+                    <img
+                      src={resolveMedia(m.photo) || (m.gender === "male" ? "/avatar-male.png" : "/avatar-female.png")}
+                      alt={m.name}
+                      className="h-full w-full object-cover object-top"
+                    />
+                    <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#FAF3EA]/90 px-2.5 py-0.5 text-[10px] font-semibold text-[#4A000E]">
+                      <Check className="h-2.5 w-2.5 text-[#A47133]" />
+                      Verified
+                    </span>
+                  </div>
+                  <div className="px-2 pb-2 pt-3 text-center">
+                    <h2 className="font-heading text-base font-bold text-[#4A000E]">
+                      {m.name}{m.age ? `, ${m.age}` : ""}
+                    </h2>
+                    <p className="mt-0.5 truncate text-xs text-[#6E564C]">
+                      {[m.profession || m.education, m.city].filter(Boolean).join(", ")}
+                    </p>
+                    <Link
+                      to="/profiles/$id"
+                      params={{ id: String(m.userId || m.id) }}
+                      className="mt-3 block rounded-full border border-[#D4A36A] py-1.5 font-ui text-xs font-semibold text-[#5C2D16] hover:bg-[#E5A952]"
+                    >
+                      View Profile
+                    </Link>
+                  </div>
+                </div>
+              ))}
+        </div>
+      </div>
+    </div>
   );
 }

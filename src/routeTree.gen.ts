@@ -9,12 +9,10 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as UkControlRouteImport } from './routes/uk-control'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SuccessStoriesRouteImport } from './routes/success-stories'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SearchRouteImport } from './routes/search'
-import { Route as SavedRouteImport } from './routes/saved'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as RecentlyJoinedRouteImport } from './routes/recently-joined'
@@ -23,62 +21,20 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PremiumMembersRouteImport } from './routes/premium-members'
 import { Route as OtpRouteImport } from './routes/otp'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as InterestsSentRouteImport } from './routes/interests-sent'
-import { Route as InterestsReceivedRouteImport } from './routes/interests-received'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as ContactRequestsSentRouteImport } from './routes/contact-requests-sent'
-import { Route as ContactRequestsReceivedRouteImport } from './routes/contact-requests-received'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as BrowseRouteImport } from './routes/browse'
+import { Route as BlogRouteImport } from './routes/blog'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as UkControlIndexRouteImport } from './routes/uk-control.index'
-import { Route as StaffIndexRouteImport } from './routes/staff.index'
-import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
-import { Route as BlogIndexRouteImport } from './routes/blog.index'
-import { Route as UkControlUsersRouteImport } from './routes/uk-control.users'
-import { Route as UkControlSupportTicketsRouteImport } from './routes/uk-control.support-tickets'
-import { Route as UkControlStaffRouteImport } from './routes/uk-control.staff'
-import { Route as UkControlRolesRouteImport } from './routes/uk-control.roles'
-import { Route as UkControlRoleEditRouteImport } from './routes/uk-control.role-edit'
-import { Route as UkControlReportsRouteImport } from './routes/uk-control.reports'
-import { Route as UkControlReferenceDataRouteImport } from './routes/uk-control.reference-data'
-import { Route as UkControlPaymentsRouteImport } from './routes/uk-control.payments'
-import { Route as UkControlPackagesRouteImport } from './routes/uk-control.packages'
-import { Route as UkControlMaintenanceRouteImport } from './routes/uk-control.maintenance'
-import { Route as UkControlLeadsRouteImport } from './routes/uk-control.leads'
-import { Route as UkControlEditProfileRouteImport } from './routes/uk-control.edit-profile'
-import { Route as UkControlCmsRouteImport } from './routes/uk-control.cms'
-import { Route as UkControlBulkUploadRouteImport } from './routes/uk-control.bulk-upload'
-import { Route as StaffUsersRouteImport } from './routes/staff.users'
-import { Route as StaffNotesRouteImport } from './routes/staff.notes'
-import { Route as StaffLeadsRouteImport } from './routes/staff.leads'
-import { Route as StaffEditProfileRouteImport } from './routes/staff.edit-profile'
-import { Route as StaffCreateUserRouteImport } from './routes/staff.create-user'
-import { Route as ProfileIdRouteImport } from './routes/profile.$id'
-import { Route as DashboardSupportTicketsRouteImport } from './routes/dashboard.support-tickets'
-import { Route as DashboardSupportRouteImport } from './routes/dashboard.support'
-import { Route as DashboardSubscriptionRouteImport } from './routes/dashboard.subscription'
-import { Route as DashboardProfileRouteImport } from './routes/dashboard.profile'
-import { Route as DashboardPrivacyRouteImport } from './routes/dashboard.privacy'
-import { Route as DashboardPaymentsRouteImport } from './routes/dashboard.payments'
-import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
-import { Route as DashboardMessagesRouteImport } from './routes/dashboard.messages'
-import { Route as DashboardEditProfileRouteImport } from './routes/dashboard.edit-profile'
-import { Route as DashboardBlockedUsersRouteImport } from './routes/dashboard.blocked-users'
-import { Route as BlogSlugRouteImport } from './routes/blog_.$slug'
-import { Route as UkControlStaffIdRouteImport } from './routes/uk-control.staff.$id'
-import { Route as StaffLeadIdRouteImport } from './routes/staff.lead.$id'
-import { Route as DashboardSupportTicketsIdRouteImport } from './routes/dashboard.support-tickets.$id'
+import { Route as ProfilesIndexRouteImport } from './routes/profiles.index'
+import { Route as ProfilesIdRouteImport } from './routes/profiles_.$id'
 
-const UkControlRoute = UkControlRouteImport.update({
-  id: '/uk-control',
-  path: '/uk-control',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -97,11 +53,6 @@ const StaffRoute = StaffRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SavedRoute = SavedRouteImport.update({
-  id: '/saved',
-  path: '/saved',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -144,14 +95,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InterestsSentRoute = InterestsSentRouteImport.update({
-  id: '/interests-sent',
-  path: '/interests-sent',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InterestsReceivedRoute = InterestsReceivedRouteImport.update({
-  id: '/interests-received',
-  path: '/interests-received',
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -169,16 +115,6 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactRequestsSentRoute = ContactRequestsSentRouteImport.update({
-  id: '/contact-requests-sent',
-  path: '/contact-requests-sent',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRequestsReceivedRoute = ContactRequestsReceivedRouteImport.update({
-  id: '/contact-requests-received',
-  path: '/contact-requests-received',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -194,6 +130,16 @@ const BrowseRoute = BrowseRouteImport.update({
   path: '/browse',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
@@ -204,211 +150,29 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UkControlIndexRoute = UkControlIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const StaffIndexRoute = StaffIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => StaffRoute,
-} as any)
-const DashboardIndexRoute = DashboardIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const BlogIndexRoute = BlogIndexRouteImport.update({
-  id: '/blog/',
-  path: '/blog/',
+const ProfilesIndexRoute = ProfilesIndexRouteImport.update({
+  id: '/profiles/',
+  path: '/profiles/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UkControlUsersRoute = UkControlUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlSupportTicketsRoute = UkControlSupportTicketsRouteImport.update({
-  id: '/support-tickets',
-  path: '/support-tickets',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlStaffRoute = UkControlStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlRolesRoute = UkControlRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlRoleEditRoute = UkControlRoleEditRouteImport.update({
-  id: '/role-edit',
-  path: '/role-edit',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlReportsRoute = UkControlReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlReferenceDataRoute = UkControlReferenceDataRouteImport.update({
-  id: '/reference-data',
-  path: '/reference-data',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlPaymentsRoute = UkControlPaymentsRouteImport.update({
-  id: '/payments',
-  path: '/payments',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlPackagesRoute = UkControlPackagesRouteImport.update({
-  id: '/packages',
-  path: '/packages',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlMaintenanceRoute = UkControlMaintenanceRouteImport.update({
-  id: '/maintenance',
-  path: '/maintenance',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlLeadsRoute = UkControlLeadsRouteImport.update({
-  id: '/leads',
-  path: '/leads',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlEditProfileRoute = UkControlEditProfileRouteImport.update({
-  id: '/edit-profile',
-  path: '/edit-profile',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlCmsRoute = UkControlCmsRouteImport.update({
-  id: '/cms',
-  path: '/cms',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const UkControlBulkUploadRoute = UkControlBulkUploadRouteImport.update({
-  id: '/bulk-upload',
-  path: '/bulk-upload',
-  getParentRoute: () => UkControlRoute,
-} as any)
-const StaffUsersRoute = StaffUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => StaffRoute,
-} as any)
-const StaffNotesRoute = StaffNotesRouteImport.update({
-  id: '/notes',
-  path: '/notes',
-  getParentRoute: () => StaffRoute,
-} as any)
-const StaffLeadsRoute = StaffLeadsRouteImport.update({
-  id: '/leads',
-  path: '/leads',
-  getParentRoute: () => StaffRoute,
-} as any)
-const StaffEditProfileRoute = StaffEditProfileRouteImport.update({
-  id: '/edit-profile',
-  path: '/edit-profile',
-  getParentRoute: () => StaffRoute,
-} as any)
-const StaffCreateUserRoute = StaffCreateUserRouteImport.update({
-  id: '/create-user',
-  path: '/create-user',
-  getParentRoute: () => StaffRoute,
-} as any)
-const ProfileIdRoute = ProfileIdRouteImport.update({
-  id: '/profile/$id',
-  path: '/profile/$id',
+const ProfilesIdRoute = ProfilesIdRouteImport.update({
+  id: '/profiles_/$id',
+  path: '/profiles/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardSupportTicketsRoute = DashboardSupportTicketsRouteImport.update({
-  id: '/support-tickets',
-  path: '/support-tickets',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardSupportRoute = DashboardSupportRouteImport.update({
-  id: '/support',
-  path: '/support',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardSubscriptionRoute = DashboardSubscriptionRouteImport.update({
-  id: '/subscription',
-  path: '/subscription',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardProfileRoute = DashboardProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardPrivacyRoute = DashboardPrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardPaymentsRoute = DashboardPaymentsRouteImport.update({
-  id: '/payments',
-  path: '/payments',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardMessagesRoute = DashboardMessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardEditProfileRoute = DashboardEditProfileRouteImport.update({
-  id: '/edit-profile',
-  path: '/edit-profile',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardBlockedUsersRoute = DashboardBlockedUsersRouteImport.update({
-  id: '/blocked-users',
-  path: '/blocked-users',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/blog_/$slug',
-  path: '/blog/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UkControlStaffIdRoute = UkControlStaffIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => UkControlStaffRoute,
-} as any)
-const StaffLeadIdRoute = StaffLeadIdRouteImport.update({
-  id: '/lead/$id',
-  path: '/lead/$id',
-  getParentRoute: () => StaffRoute,
-} as any)
-const DashboardSupportTicketsIdRoute =
-  DashboardSupportTicketsIdRouteImport.update({
-    id: '/$id',
-    path: '/$id',
-    getParentRoute: () => DashboardSupportTicketsRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
+  '/blog': typeof BlogRoute
   '/browse': typeof BrowseRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
-  '/contact-requests-received': typeof ContactRequestsReceivedRoute
-  '/contact-requests-sent': typeof ContactRequestsSentRoute
-  '/dashboard': typeof DashboardRouteWithChildren
+  '/dashboard': typeof DashboardRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/interests-received': typeof InterestsReceivedRoute
-  '/interests-sent': typeof InterestsSentRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/otp': typeof OtpRoute
   '/premium-members': typeof PremiumMembersRoute
@@ -417,63 +181,25 @@ export interface FileRoutesByFullPath {
   '/recently-joined': typeof RecentlyJoinedRoute
   '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
-  '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
-  '/staff': typeof StaffRouteWithChildren
+  '/staff': typeof StaffRoute
   '/success-stories': typeof SuccessStoriesRoute
   '/terms': typeof TermsRoute
-  '/uk-control': typeof UkControlRouteWithChildren
-  '/blog/$slug': typeof BlogSlugRoute
-  '/dashboard/blocked-users': typeof DashboardBlockedUsersRoute
-  '/dashboard/edit-profile': typeof DashboardEditProfileRoute
-  '/dashboard/messages': typeof DashboardMessagesRoute
-  '/dashboard/notifications': typeof DashboardNotificationsRoute
-  '/dashboard/payments': typeof DashboardPaymentsRoute
-  '/dashboard/privacy': typeof DashboardPrivacyRoute
-  '/dashboard/profile': typeof DashboardProfileRoute
-  '/dashboard/subscription': typeof DashboardSubscriptionRoute
-  '/dashboard/support': typeof DashboardSupportRoute
-  '/dashboard/support-tickets': typeof DashboardSupportTicketsRouteWithChildren
-  '/profile/$id': typeof ProfileIdRoute
-  '/staff/create-user': typeof StaffCreateUserRoute
-  '/staff/edit-profile': typeof StaffEditProfileRoute
-  '/staff/leads': typeof StaffLeadsRoute
-  '/staff/notes': typeof StaffNotesRoute
-  '/staff/users': typeof StaffUsersRoute
-  '/uk-control/bulk-upload': typeof UkControlBulkUploadRoute
-  '/uk-control/cms': typeof UkControlCmsRoute
-  '/uk-control/edit-profile': typeof UkControlEditProfileRoute
-  '/uk-control/leads': typeof UkControlLeadsRoute
-  '/uk-control/maintenance': typeof UkControlMaintenanceRoute
-  '/uk-control/packages': typeof UkControlPackagesRoute
-  '/uk-control/payments': typeof UkControlPaymentsRoute
-  '/uk-control/reference-data': typeof UkControlReferenceDataRoute
-  '/uk-control/reports': typeof UkControlReportsRoute
-  '/uk-control/role-edit': typeof UkControlRoleEditRoute
-  '/uk-control/roles': typeof UkControlRolesRoute
-  '/uk-control/staff': typeof UkControlStaffRouteWithChildren
-  '/uk-control/support-tickets': typeof UkControlSupportTicketsRoute
-  '/uk-control/users': typeof UkControlUsersRoute
-  '/blog/': typeof BlogIndexRoute
-  '/dashboard/': typeof DashboardIndexRoute
-  '/staff/': typeof StaffIndexRoute
-  '/uk-control/': typeof UkControlIndexRoute
-  '/dashboard/support-tickets/$id': typeof DashboardSupportTicketsIdRoute
-  '/staff/lead/$id': typeof StaffLeadIdRoute
-  '/uk-control/staff/$id': typeof UkControlStaffIdRoute
+  '/profiles/$id': typeof ProfilesIdRoute
+  '/profiles/': typeof ProfilesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
+  '/blog': typeof BlogRoute
   '/browse': typeof BrowseRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
-  '/contact-requests-received': typeof ContactRequestsReceivedRoute
-  '/contact-requests-sent': typeof ContactRequestsSentRoute
+  '/dashboard': typeof DashboardRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/interests-received': typeof InterestsReceivedRoute
-  '/interests-sent': typeof InterestsSentRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/otp': typeof OtpRoute
   '/premium-members': typeof PremiumMembersRoute
@@ -482,63 +208,26 @@ export interface FileRoutesByTo {
   '/recently-joined': typeof RecentlyJoinedRoute
   '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
-  '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
+  '/staff': typeof StaffRoute
   '/success-stories': typeof SuccessStoriesRoute
   '/terms': typeof TermsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/dashboard/blocked-users': typeof DashboardBlockedUsersRoute
-  '/dashboard/edit-profile': typeof DashboardEditProfileRoute
-  '/dashboard/messages': typeof DashboardMessagesRoute
-  '/dashboard/notifications': typeof DashboardNotificationsRoute
-  '/dashboard/payments': typeof DashboardPaymentsRoute
-  '/dashboard/privacy': typeof DashboardPrivacyRoute
-  '/dashboard/profile': typeof DashboardProfileRoute
-  '/dashboard/subscription': typeof DashboardSubscriptionRoute
-  '/dashboard/support': typeof DashboardSupportRoute
-  '/dashboard/support-tickets': typeof DashboardSupportTicketsRouteWithChildren
-  '/profile/$id': typeof ProfileIdRoute
-  '/staff/create-user': typeof StaffCreateUserRoute
-  '/staff/edit-profile': typeof StaffEditProfileRoute
-  '/staff/leads': typeof StaffLeadsRoute
-  '/staff/notes': typeof StaffNotesRoute
-  '/staff/users': typeof StaffUsersRoute
-  '/uk-control/bulk-upload': typeof UkControlBulkUploadRoute
-  '/uk-control/cms': typeof UkControlCmsRoute
-  '/uk-control/edit-profile': typeof UkControlEditProfileRoute
-  '/uk-control/leads': typeof UkControlLeadsRoute
-  '/uk-control/maintenance': typeof UkControlMaintenanceRoute
-  '/uk-control/packages': typeof UkControlPackagesRoute
-  '/uk-control/payments': typeof UkControlPaymentsRoute
-  '/uk-control/reference-data': typeof UkControlReferenceDataRoute
-  '/uk-control/reports': typeof UkControlReportsRoute
-  '/uk-control/role-edit': typeof UkControlRoleEditRoute
-  '/uk-control/roles': typeof UkControlRolesRoute
-  '/uk-control/staff': typeof UkControlStaffRouteWithChildren
-  '/uk-control/support-tickets': typeof UkControlSupportTicketsRoute
-  '/uk-control/users': typeof UkControlUsersRoute
-  '/blog': typeof BlogIndexRoute
-  '/dashboard': typeof DashboardIndexRoute
-  '/staff': typeof StaffIndexRoute
-  '/uk-control': typeof UkControlIndexRoute
-  '/dashboard/support-tickets/$id': typeof DashboardSupportTicketsIdRoute
-  '/staff/lead/$id': typeof StaffLeadIdRoute
-  '/uk-control/staff/$id': typeof UkControlStaffIdRoute
+  '/profiles/$id': typeof ProfilesIdRoute
+  '/profiles': typeof ProfilesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
+  '/blog': typeof BlogRoute
   '/browse': typeof BrowseRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
-  '/contact-requests-received': typeof ContactRequestsReceivedRoute
-  '/contact-requests-sent': typeof ContactRequestsSentRoute
-  '/dashboard': typeof DashboardRouteWithChildren
+  '/dashboard': typeof DashboardRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/interests-received': typeof InterestsReceivedRoute
-  '/interests-sent': typeof InterestsSentRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/otp': typeof OtpRoute
   '/premium-members': typeof PremiumMembersRoute
@@ -547,66 +236,27 @@ export interface FileRoutesById {
   '/recently-joined': typeof RecentlyJoinedRoute
   '/refund': typeof RefundRoute
   '/register': typeof RegisterRoute
-  '/saved': typeof SavedRoute
   '/search': typeof SearchRoute
-  '/staff': typeof StaffRouteWithChildren
+  '/staff': typeof StaffRoute
   '/success-stories': typeof SuccessStoriesRoute
   '/terms': typeof TermsRoute
-  '/uk-control': typeof UkControlRouteWithChildren
-  '/blog_/$slug': typeof BlogSlugRoute
-  '/dashboard/blocked-users': typeof DashboardBlockedUsersRoute
-  '/dashboard/edit-profile': typeof DashboardEditProfileRoute
-  '/dashboard/messages': typeof DashboardMessagesRoute
-  '/dashboard/notifications': typeof DashboardNotificationsRoute
-  '/dashboard/payments': typeof DashboardPaymentsRoute
-  '/dashboard/privacy': typeof DashboardPrivacyRoute
-  '/dashboard/profile': typeof DashboardProfileRoute
-  '/dashboard/subscription': typeof DashboardSubscriptionRoute
-  '/dashboard/support': typeof DashboardSupportRoute
-  '/dashboard/support-tickets': typeof DashboardSupportTicketsRouteWithChildren
-  '/profile/$id': typeof ProfileIdRoute
-  '/staff/create-user': typeof StaffCreateUserRoute
-  '/staff/edit-profile': typeof StaffEditProfileRoute
-  '/staff/leads': typeof StaffLeadsRoute
-  '/staff/notes': typeof StaffNotesRoute
-  '/staff/users': typeof StaffUsersRoute
-  '/uk-control/bulk-upload': typeof UkControlBulkUploadRoute
-  '/uk-control/cms': typeof UkControlCmsRoute
-  '/uk-control/edit-profile': typeof UkControlEditProfileRoute
-  '/uk-control/leads': typeof UkControlLeadsRoute
-  '/uk-control/maintenance': typeof UkControlMaintenanceRoute
-  '/uk-control/packages': typeof UkControlPackagesRoute
-  '/uk-control/payments': typeof UkControlPaymentsRoute
-  '/uk-control/reference-data': typeof UkControlReferenceDataRoute
-  '/uk-control/reports': typeof UkControlReportsRoute
-  '/uk-control/role-edit': typeof UkControlRoleEditRoute
-  '/uk-control/roles': typeof UkControlRolesRoute
-  '/uk-control/staff': typeof UkControlStaffRouteWithChildren
-  '/uk-control/support-tickets': typeof UkControlSupportTicketsRoute
-  '/uk-control/users': typeof UkControlUsersRoute
-  '/blog/': typeof BlogIndexRoute
-  '/dashboard/': typeof DashboardIndexRoute
-  '/staff/': typeof StaffIndexRoute
-  '/uk-control/': typeof UkControlIndexRoute
-  '/dashboard/support-tickets/$id': typeof DashboardSupportTicketsIdRoute
-  '/staff/lead/$id': typeof StaffLeadIdRoute
-  '/uk-control/staff/$id': typeof UkControlStaffIdRoute
+  '/profiles_/$id': typeof ProfilesIdRoute
+  '/profiles/': typeof ProfilesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
+    | '/admin'
+    | '/blog'
     | '/browse'
     | '/complete-profile'
     | '/contact'
-    | '/contact-requests-received'
-    | '/contact-requests-sent'
     | '/dashboard'
     | '/faq'
     | '/forgot-password'
-    | '/interests-received'
-    | '/interests-sent'
+    | '/help'
     | '/login'
     | '/otp'
     | '/premium-members'
@@ -615,63 +265,25 @@ export interface FileRouteTypes {
     | '/recently-joined'
     | '/refund'
     | '/register'
-    | '/saved'
     | '/search'
     | '/staff'
     | '/success-stories'
     | '/terms'
-    | '/uk-control'
-    | '/blog/$slug'
-    | '/dashboard/blocked-users'
-    | '/dashboard/edit-profile'
-    | '/dashboard/messages'
-    | '/dashboard/notifications'
-    | '/dashboard/payments'
-    | '/dashboard/privacy'
-    | '/dashboard/profile'
-    | '/dashboard/subscription'
-    | '/dashboard/support'
-    | '/dashboard/support-tickets'
-    | '/profile/$id'
-    | '/staff/create-user'
-    | '/staff/edit-profile'
-    | '/staff/leads'
-    | '/staff/notes'
-    | '/staff/users'
-    | '/uk-control/bulk-upload'
-    | '/uk-control/cms'
-    | '/uk-control/edit-profile'
-    | '/uk-control/leads'
-    | '/uk-control/maintenance'
-    | '/uk-control/packages'
-    | '/uk-control/payments'
-    | '/uk-control/reference-data'
-    | '/uk-control/reports'
-    | '/uk-control/role-edit'
-    | '/uk-control/roles'
-    | '/uk-control/staff'
-    | '/uk-control/support-tickets'
-    | '/uk-control/users'
-    | '/blog/'
-    | '/dashboard/'
-    | '/staff/'
-    | '/uk-control/'
-    | '/dashboard/support-tickets/$id'
-    | '/staff/lead/$id'
-    | '/uk-control/staff/$id'
+    | '/profiles/$id'
+    | '/profiles/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
+    | '/admin'
+    | '/blog'
     | '/browse'
     | '/complete-profile'
     | '/contact'
-    | '/contact-requests-received'
-    | '/contact-requests-sent'
+    | '/dashboard'
     | '/faq'
     | '/forgot-password'
-    | '/interests-received'
-    | '/interests-sent'
+    | '/help'
     | '/login'
     | '/otp'
     | '/premium-members'
@@ -680,62 +292,25 @@ export interface FileRouteTypes {
     | '/recently-joined'
     | '/refund'
     | '/register'
-    | '/saved'
     | '/search'
+    | '/staff'
     | '/success-stories'
     | '/terms'
-    | '/blog/$slug'
-    | '/dashboard/blocked-users'
-    | '/dashboard/edit-profile'
-    | '/dashboard/messages'
-    | '/dashboard/notifications'
-    | '/dashboard/payments'
-    | '/dashboard/privacy'
-    | '/dashboard/profile'
-    | '/dashboard/subscription'
-    | '/dashboard/support'
-    | '/dashboard/support-tickets'
-    | '/profile/$id'
-    | '/staff/create-user'
-    | '/staff/edit-profile'
-    | '/staff/leads'
-    | '/staff/notes'
-    | '/staff/users'
-    | '/uk-control/bulk-upload'
-    | '/uk-control/cms'
-    | '/uk-control/edit-profile'
-    | '/uk-control/leads'
-    | '/uk-control/maintenance'
-    | '/uk-control/packages'
-    | '/uk-control/payments'
-    | '/uk-control/reference-data'
-    | '/uk-control/reports'
-    | '/uk-control/role-edit'
-    | '/uk-control/roles'
-    | '/uk-control/staff'
-    | '/uk-control/support-tickets'
-    | '/uk-control/users'
-    | '/blog'
-    | '/dashboard'
-    | '/staff'
-    | '/uk-control'
-    | '/dashboard/support-tickets/$id'
-    | '/staff/lead/$id'
-    | '/uk-control/staff/$id'
+    | '/profiles/$id'
+    | '/profiles'
   id:
     | '__root__'
     | '/'
     | '/about'
+    | '/admin'
+    | '/blog'
     | '/browse'
     | '/complete-profile'
     | '/contact'
-    | '/contact-requests-received'
-    | '/contact-requests-sent'
     | '/dashboard'
     | '/faq'
     | '/forgot-password'
-    | '/interests-received'
-    | '/interests-sent'
+    | '/help'
     | '/login'
     | '/otp'
     | '/premium-members'
@@ -744,65 +319,26 @@ export interface FileRouteTypes {
     | '/recently-joined'
     | '/refund'
     | '/register'
-    | '/saved'
     | '/search'
     | '/staff'
     | '/success-stories'
     | '/terms'
-    | '/uk-control'
-    | '/blog_/$slug'
-    | '/dashboard/blocked-users'
-    | '/dashboard/edit-profile'
-    | '/dashboard/messages'
-    | '/dashboard/notifications'
-    | '/dashboard/payments'
-    | '/dashboard/privacy'
-    | '/dashboard/profile'
-    | '/dashboard/subscription'
-    | '/dashboard/support'
-    | '/dashboard/support-tickets'
-    | '/profile/$id'
-    | '/staff/create-user'
-    | '/staff/edit-profile'
-    | '/staff/leads'
-    | '/staff/notes'
-    | '/staff/users'
-    | '/uk-control/bulk-upload'
-    | '/uk-control/cms'
-    | '/uk-control/edit-profile'
-    | '/uk-control/leads'
-    | '/uk-control/maintenance'
-    | '/uk-control/packages'
-    | '/uk-control/payments'
-    | '/uk-control/reference-data'
-    | '/uk-control/reports'
-    | '/uk-control/role-edit'
-    | '/uk-control/roles'
-    | '/uk-control/staff'
-    | '/uk-control/support-tickets'
-    | '/uk-control/users'
-    | '/blog/'
-    | '/dashboard/'
-    | '/staff/'
-    | '/uk-control/'
-    | '/dashboard/support-tickets/$id'
-    | '/staff/lead/$id'
-    | '/uk-control/staff/$id'
+    | '/profiles_/$id'
+    | '/profiles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRoute
+  BlogRoute: typeof BlogRoute
   BrowseRoute: typeof BrowseRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   ContactRoute: typeof ContactRoute
-  ContactRequestsReceivedRoute: typeof ContactRequestsReceivedRoute
-  ContactRequestsSentRoute: typeof ContactRequestsSentRoute
-  DashboardRoute: typeof DashboardRouteWithChildren
+  DashboardRoute: typeof DashboardRoute
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
-  InterestsReceivedRoute: typeof InterestsReceivedRoute
-  InterestsSentRoute: typeof InterestsSentRoute
+  HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   OtpRoute: typeof OtpRoute
   PremiumMembersRoute: typeof PremiumMembersRoute
@@ -811,26 +347,16 @@ export interface RootRouteChildren {
   RecentlyJoinedRoute: typeof RecentlyJoinedRoute
   RefundRoute: typeof RefundRoute
   RegisterRoute: typeof RegisterRoute
-  SavedRoute: typeof SavedRoute
   SearchRoute: typeof SearchRoute
-  StaffRoute: typeof StaffRouteWithChildren
+  StaffRoute: typeof StaffRoute
   SuccessStoriesRoute: typeof SuccessStoriesRoute
   TermsRoute: typeof TermsRoute
-  UkControlRoute: typeof UkControlRouteWithChildren
-  BlogSlugRoute: typeof BlogSlugRoute
-  ProfileIdRoute: typeof ProfileIdRoute
-  BlogIndexRoute: typeof BlogIndexRoute
+  ProfilesIdRoute: typeof ProfilesIdRoute
+  ProfilesIndexRoute: typeof ProfilesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/uk-control': {
-      id: '/uk-control'
-      path: '/uk-control'
-      fullPath: '/uk-control'
-      preLoaderRoute: typeof UkControlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -857,13 +383,6 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/saved': {
-      id: '/saved'
-      path: '/saved'
-      fullPath: '/saved'
-      preLoaderRoute: typeof SavedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -922,18 +441,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/interests-sent': {
-      id: '/interests-sent'
-      path: '/interests-sent'
-      fullPath: '/interests-sent'
-      preLoaderRoute: typeof InterestsSentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/interests-received': {
-      id: '/interests-received'
-      path: '/interests-received'
-      fullPath: '/interests-received'
-      preLoaderRoute: typeof InterestsReceivedRouteImport
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -957,20 +469,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contact-requests-sent': {
-      id: '/contact-requests-sent'
-      path: '/contact-requests-sent'
-      fullPath: '/contact-requests-sent'
-      preLoaderRoute: typeof ContactRequestsSentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact-requests-received': {
-      id: '/contact-requests-received'
-      path: '/contact-requests-received'
-      fullPath: '/contact-requests-received'
-      preLoaderRoute: typeof ContactRequestsReceivedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -992,6 +490,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrowseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -1006,408 +518,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/uk-control/': {
-      id: '/uk-control/'
-      path: '/'
-      fullPath: '/uk-control/'
-      preLoaderRoute: typeof UkControlIndexRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/staff/': {
-      id: '/staff/'
-      path: '/'
-      fullPath: '/staff/'
-      preLoaderRoute: typeof StaffIndexRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/dashboard/': {
-      id: '/dashboard/'
-      path: '/'
-      fullPath: '/dashboard/'
-      preLoaderRoute: typeof DashboardIndexRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/blog/': {
-      id: '/blog/'
-      path: '/blog'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof BlogIndexRouteImport
+    '/profiles/': {
+      id: '/profiles/'
+      path: '/profiles'
+      fullPath: '/profiles/'
+      preLoaderRoute: typeof ProfilesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/uk-control/users': {
-      id: '/uk-control/users'
-      path: '/users'
-      fullPath: '/uk-control/users'
-      preLoaderRoute: typeof UkControlUsersRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/support-tickets': {
-      id: '/uk-control/support-tickets'
-      path: '/support-tickets'
-      fullPath: '/uk-control/support-tickets'
-      preLoaderRoute: typeof UkControlSupportTicketsRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/staff': {
-      id: '/uk-control/staff'
-      path: '/staff'
-      fullPath: '/uk-control/staff'
-      preLoaderRoute: typeof UkControlStaffRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/roles': {
-      id: '/uk-control/roles'
-      path: '/roles'
-      fullPath: '/uk-control/roles'
-      preLoaderRoute: typeof UkControlRolesRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/role-edit': {
-      id: '/uk-control/role-edit'
-      path: '/role-edit'
-      fullPath: '/uk-control/role-edit'
-      preLoaderRoute: typeof UkControlRoleEditRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/reports': {
-      id: '/uk-control/reports'
-      path: '/reports'
-      fullPath: '/uk-control/reports'
-      preLoaderRoute: typeof UkControlReportsRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/reference-data': {
-      id: '/uk-control/reference-data'
-      path: '/reference-data'
-      fullPath: '/uk-control/reference-data'
-      preLoaderRoute: typeof UkControlReferenceDataRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/payments': {
-      id: '/uk-control/payments'
-      path: '/payments'
-      fullPath: '/uk-control/payments'
-      preLoaderRoute: typeof UkControlPaymentsRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/packages': {
-      id: '/uk-control/packages'
-      path: '/packages'
-      fullPath: '/uk-control/packages'
-      preLoaderRoute: typeof UkControlPackagesRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/maintenance': {
-      id: '/uk-control/maintenance'
-      path: '/maintenance'
-      fullPath: '/uk-control/maintenance'
-      preLoaderRoute: typeof UkControlMaintenanceRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/leads': {
-      id: '/uk-control/leads'
-      path: '/leads'
-      fullPath: '/uk-control/leads'
-      preLoaderRoute: typeof UkControlLeadsRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/edit-profile': {
-      id: '/uk-control/edit-profile'
-      path: '/edit-profile'
-      fullPath: '/uk-control/edit-profile'
-      preLoaderRoute: typeof UkControlEditProfileRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/cms': {
-      id: '/uk-control/cms'
-      path: '/cms'
-      fullPath: '/uk-control/cms'
-      preLoaderRoute: typeof UkControlCmsRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/uk-control/bulk-upload': {
-      id: '/uk-control/bulk-upload'
-      path: '/bulk-upload'
-      fullPath: '/uk-control/bulk-upload'
-      preLoaderRoute: typeof UkControlBulkUploadRouteImport
-      parentRoute: typeof UkControlRoute
-    }
-    '/staff/users': {
-      id: '/staff/users'
-      path: '/users'
-      fullPath: '/staff/users'
-      preLoaderRoute: typeof StaffUsersRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/staff/notes': {
-      id: '/staff/notes'
-      path: '/notes'
-      fullPath: '/staff/notes'
-      preLoaderRoute: typeof StaffNotesRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/staff/leads': {
-      id: '/staff/leads'
-      path: '/leads'
-      fullPath: '/staff/leads'
-      preLoaderRoute: typeof StaffLeadsRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/staff/edit-profile': {
-      id: '/staff/edit-profile'
-      path: '/edit-profile'
-      fullPath: '/staff/edit-profile'
-      preLoaderRoute: typeof StaffEditProfileRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/staff/create-user': {
-      id: '/staff/create-user'
-      path: '/create-user'
-      fullPath: '/staff/create-user'
-      preLoaderRoute: typeof StaffCreateUserRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/profile/$id': {
-      id: '/profile/$id'
-      path: '/profile/$id'
-      fullPath: '/profile/$id'
-      preLoaderRoute: typeof ProfileIdRouteImport
+    '/profiles_/$id': {
+      id: '/profiles_/$id'
+      path: '/profiles/$id'
+      fullPath: '/profiles/$id'
+      preLoaderRoute: typeof ProfilesIdRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/dashboard/support-tickets': {
-      id: '/dashboard/support-tickets'
-      path: '/support-tickets'
-      fullPath: '/dashboard/support-tickets'
-      preLoaderRoute: typeof DashboardSupportTicketsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/support': {
-      id: '/dashboard/support'
-      path: '/support'
-      fullPath: '/dashboard/support'
-      preLoaderRoute: typeof DashboardSupportRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/subscription': {
-      id: '/dashboard/subscription'
-      path: '/subscription'
-      fullPath: '/dashboard/subscription'
-      preLoaderRoute: typeof DashboardSubscriptionRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/profile': {
-      id: '/dashboard/profile'
-      path: '/profile'
-      fullPath: '/dashboard/profile'
-      preLoaderRoute: typeof DashboardProfileRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/privacy': {
-      id: '/dashboard/privacy'
-      path: '/privacy'
-      fullPath: '/dashboard/privacy'
-      preLoaderRoute: typeof DashboardPrivacyRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/payments': {
-      id: '/dashboard/payments'
-      path: '/payments'
-      fullPath: '/dashboard/payments'
-      preLoaderRoute: typeof DashboardPaymentsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/notifications': {
-      id: '/dashboard/notifications'
-      path: '/notifications'
-      fullPath: '/dashboard/notifications'
-      preLoaderRoute: typeof DashboardNotificationsRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/messages': {
-      id: '/dashboard/messages'
-      path: '/messages'
-      fullPath: '/dashboard/messages'
-      preLoaderRoute: typeof DashboardMessagesRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/edit-profile': {
-      id: '/dashboard/edit-profile'
-      path: '/edit-profile'
-      fullPath: '/dashboard/edit-profile'
-      preLoaderRoute: typeof DashboardEditProfileRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/blocked-users': {
-      id: '/dashboard/blocked-users'
-      path: '/blocked-users'
-      fullPath: '/dashboard/blocked-users'
-      preLoaderRoute: typeof DashboardBlockedUsersRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/blog_/$slug': {
-      id: '/blog_/$slug'
-      path: '/blog/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/uk-control/staff/$id': {
-      id: '/uk-control/staff/$id'
-      path: '/$id'
-      fullPath: '/uk-control/staff/$id'
-      preLoaderRoute: typeof UkControlStaffIdRouteImport
-      parentRoute: typeof UkControlStaffRoute
-    }
-    '/staff/lead/$id': {
-      id: '/staff/lead/$id'
-      path: '/lead/$id'
-      fullPath: '/staff/lead/$id'
-      preLoaderRoute: typeof StaffLeadIdRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/dashboard/support-tickets/$id': {
-      id: '/dashboard/support-tickets/$id'
-      path: '/$id'
-      fullPath: '/dashboard/support-tickets/$id'
-      preLoaderRoute: typeof DashboardSupportTicketsIdRouteImport
-      parentRoute: typeof DashboardSupportTicketsRoute
     }
   }
 }
-
-interface DashboardSupportTicketsRouteChildren {
-  DashboardSupportTicketsIdRoute: typeof DashboardSupportTicketsIdRoute
-}
-
-const DashboardSupportTicketsRouteChildren: DashboardSupportTicketsRouteChildren =
-  {
-    DashboardSupportTicketsIdRoute: DashboardSupportTicketsIdRoute,
-  }
-
-const DashboardSupportTicketsRouteWithChildren =
-  DashboardSupportTicketsRoute._addFileChildren(
-    DashboardSupportTicketsRouteChildren,
-  )
-
-interface DashboardRouteChildren {
-  DashboardBlockedUsersRoute: typeof DashboardBlockedUsersRoute
-  DashboardEditProfileRoute: typeof DashboardEditProfileRoute
-  DashboardMessagesRoute: typeof DashboardMessagesRoute
-  DashboardNotificationsRoute: typeof DashboardNotificationsRoute
-  DashboardPaymentsRoute: typeof DashboardPaymentsRoute
-  DashboardPrivacyRoute: typeof DashboardPrivacyRoute
-  DashboardProfileRoute: typeof DashboardProfileRoute
-  DashboardSubscriptionRoute: typeof DashboardSubscriptionRoute
-  DashboardSupportRoute: typeof DashboardSupportRoute
-  DashboardSupportTicketsRoute: typeof DashboardSupportTicketsRouteWithChildren
-  DashboardIndexRoute: typeof DashboardIndexRoute
-}
-
-const DashboardRouteChildren: DashboardRouteChildren = {
-  DashboardBlockedUsersRoute: DashboardBlockedUsersRoute,
-  DashboardEditProfileRoute: DashboardEditProfileRoute,
-  DashboardMessagesRoute: DashboardMessagesRoute,
-  DashboardNotificationsRoute: DashboardNotificationsRoute,
-  DashboardPaymentsRoute: DashboardPaymentsRoute,
-  DashboardPrivacyRoute: DashboardPrivacyRoute,
-  DashboardProfileRoute: DashboardProfileRoute,
-  DashboardSubscriptionRoute: DashboardSubscriptionRoute,
-  DashboardSupportRoute: DashboardSupportRoute,
-  DashboardSupportTicketsRoute: DashboardSupportTicketsRouteWithChildren,
-  DashboardIndexRoute: DashboardIndexRoute,
-}
-
-const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
-  DashboardRouteChildren,
-)
-
-interface StaffRouteChildren {
-  StaffCreateUserRoute: typeof StaffCreateUserRoute
-  StaffEditProfileRoute: typeof StaffEditProfileRoute
-  StaffLeadsRoute: typeof StaffLeadsRoute
-  StaffNotesRoute: typeof StaffNotesRoute
-  StaffUsersRoute: typeof StaffUsersRoute
-  StaffIndexRoute: typeof StaffIndexRoute
-  StaffLeadIdRoute: typeof StaffLeadIdRoute
-}
-
-const StaffRouteChildren: StaffRouteChildren = {
-  StaffCreateUserRoute: StaffCreateUserRoute,
-  StaffEditProfileRoute: StaffEditProfileRoute,
-  StaffLeadsRoute: StaffLeadsRoute,
-  StaffNotesRoute: StaffNotesRoute,
-  StaffUsersRoute: StaffUsersRoute,
-  StaffIndexRoute: StaffIndexRoute,
-  StaffLeadIdRoute: StaffLeadIdRoute,
-}
-
-const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
-
-interface UkControlStaffRouteChildren {
-  UkControlStaffIdRoute: typeof UkControlStaffIdRoute
-}
-
-const UkControlStaffRouteChildren: UkControlStaffRouteChildren = {
-  UkControlStaffIdRoute: UkControlStaffIdRoute,
-}
-
-const UkControlStaffRouteWithChildren = UkControlStaffRoute._addFileChildren(
-  UkControlStaffRouteChildren,
-)
-
-interface UkControlRouteChildren {
-  UkControlBulkUploadRoute: typeof UkControlBulkUploadRoute
-  UkControlCmsRoute: typeof UkControlCmsRoute
-  UkControlEditProfileRoute: typeof UkControlEditProfileRoute
-  UkControlLeadsRoute: typeof UkControlLeadsRoute
-  UkControlMaintenanceRoute: typeof UkControlMaintenanceRoute
-  UkControlPackagesRoute: typeof UkControlPackagesRoute
-  UkControlPaymentsRoute: typeof UkControlPaymentsRoute
-  UkControlReferenceDataRoute: typeof UkControlReferenceDataRoute
-  UkControlReportsRoute: typeof UkControlReportsRoute
-  UkControlRoleEditRoute: typeof UkControlRoleEditRoute
-  UkControlRolesRoute: typeof UkControlRolesRoute
-  UkControlStaffRoute: typeof UkControlStaffRouteWithChildren
-  UkControlSupportTicketsRoute: typeof UkControlSupportTicketsRoute
-  UkControlUsersRoute: typeof UkControlUsersRoute
-  UkControlIndexRoute: typeof UkControlIndexRoute
-}
-
-const UkControlRouteChildren: UkControlRouteChildren = {
-  UkControlBulkUploadRoute: UkControlBulkUploadRoute,
-  UkControlCmsRoute: UkControlCmsRoute,
-  UkControlEditProfileRoute: UkControlEditProfileRoute,
-  UkControlLeadsRoute: UkControlLeadsRoute,
-  UkControlMaintenanceRoute: UkControlMaintenanceRoute,
-  UkControlPackagesRoute: UkControlPackagesRoute,
-  UkControlPaymentsRoute: UkControlPaymentsRoute,
-  UkControlReferenceDataRoute: UkControlReferenceDataRoute,
-  UkControlReportsRoute: UkControlReportsRoute,
-  UkControlRoleEditRoute: UkControlRoleEditRoute,
-  UkControlRolesRoute: UkControlRolesRoute,
-  UkControlStaffRoute: UkControlStaffRouteWithChildren,
-  UkControlSupportTicketsRoute: UkControlSupportTicketsRoute,
-  UkControlUsersRoute: UkControlUsersRoute,
-  UkControlIndexRoute: UkControlIndexRoute,
-}
-
-const UkControlRouteWithChildren = UkControlRoute._addFileChildren(
-  UkControlRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AdminRoute: AdminRoute,
+  BlogRoute: BlogRoute,
   BrowseRoute: BrowseRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   ContactRoute: ContactRoute,
-  ContactRequestsReceivedRoute: ContactRequestsReceivedRoute,
-  ContactRequestsSentRoute: ContactRequestsSentRoute,
-  DashboardRoute: DashboardRouteWithChildren,
+  DashboardRoute: DashboardRoute,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
-  InterestsReceivedRoute: InterestsReceivedRoute,
-  InterestsSentRoute: InterestsSentRoute,
+  HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   OtpRoute: OtpRoute,
   PremiumMembersRoute: PremiumMembersRoute,
@@ -1416,15 +555,12 @@ const rootRouteChildren: RootRouteChildren = {
   RecentlyJoinedRoute: RecentlyJoinedRoute,
   RefundRoute: RefundRoute,
   RegisterRoute: RegisterRoute,
-  SavedRoute: SavedRoute,
   SearchRoute: SearchRoute,
-  StaffRoute: StaffRouteWithChildren,
+  StaffRoute: StaffRoute,
   SuccessStoriesRoute: SuccessStoriesRoute,
   TermsRoute: TermsRoute,
-  UkControlRoute: UkControlRouteWithChildren,
-  BlogSlugRoute: BlogSlugRoute,
-  ProfileIdRoute: ProfileIdRoute,
-  BlogIndexRoute: BlogIndexRoute,
+  ProfilesIdRoute: ProfilesIdRoute,
+  ProfilesIndexRoute: ProfilesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

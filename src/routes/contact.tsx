@@ -1,134 +1,93 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Button } from "@/components/ui/button";
-import { Mail, Phone, MapPin, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { api } from "@/lib/api";
-import { toast } from "sonner";
-import { useQuery } from "@tanstack/react-query";
+import { Mail, MapPin, Phone, Send } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({ meta: [{ title: "Contact — Ungalkalyanam" }, { name: "description", content: "We're here to help. Reach out anytime." }] }),
-  component: Contact,
+  component: ContactPage,
 });
 
-function Contact() {
+function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [phone, setPhone] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const { data: settings, isLoading: loadingSettings } = useQuery<any>({
-    queryKey: ["site-settings"],
-    queryFn: () => api.get<any>("/settings"),
-  });
+  const [sent, setSent] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !subject || !message) {
-      toast.error("Please fill in all required fields.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await api.post("/contact", {
-        name,
-        email,
-        phone: phone || null,
-        subject,
-        message,
-      });
-
-      toast.success("Thank you! Your message has been sent successfully.");
-      setName("");
-      setEmail("");
-      setPhone("");
-      setSubject("");
-      setMessage("");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to send message. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
+    await apiRequest("/contact", { method: "POST", body: { name, email, message } });
+    setSent(true);
+    setName("");
+    setEmail("");
+    setMessage("");
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#FAF3EA] text-[#2D090F]">
       <Navbar />
-      <section className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2">
-        <div className="text-left">
-          <p className="text-sm font-medium text-primary">Get in touch</p>
-          <h1 className="mt-2 font-display text-4xl font-bold sm:text-5xl">We'd love to hear from you.</h1>
-          <p className="mt-4 text-muted-foreground">Questions, feedback or press enquiries — our team responds within 24 hours.</p>
-          {loadingSettings ? (
-            <div className="flex h-32 items-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-          ) : (
-            <div className="mt-8 space-y-4">
-              {[
-                { icon: Mail, t: "Email", d: settings?.contact_email || "ungalkalyanam.in@gmail.com" },
-                { icon: Phone, t: "Phone", d: settings?.contact_phone || "+91 9597558432" },
-                { icon: MapPin, t: "Office", d: settings?.contact_address_en || "8th Floor, Indiranagar, Bengaluru 560038" }
-              ].map((item) => (
-                <div key={item.t} className="flex items-start gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><item.icon className="h-5 w-5" /></span>
-                  <div>
-                    <p className="font-semibold">{item.t}</p>
-                    <p className="text-sm text-muted-foreground">{item.d}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        <form className="rounded-3xl border bg-card p-7 shadow-soft text-left" onSubmit={handleSubmit}>
-          <h2 className="font-display text-2xl font-semibold">Send us a message</h2>
-          <div className="mt-5 space-y-4">
-            <input 
-              className="h-11 w-full rounded-xl border bg-background px-4 text-sm" 
-              placeholder="Full name" 
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <input 
-              type="email"
-              className="h-11 w-full rounded-xl border bg-background px-4 text-sm" 
-              placeholder="Email" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <input 
-              className="h-11 w-full rounded-xl border bg-background px-4 text-sm" 
-              placeholder="Phone (optional)" 
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-            <input 
-              className="h-11 w-full rounded-xl border bg-background px-4 text-sm" 
-              placeholder="Subject" 
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              required
-            />
-            <textarea 
-              rows={5} 
-              className="w-full rounded-xl border bg-background p-4 text-sm" 
-              placeholder="Your message..." 
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              required
-            />
-            <Button disabled={submitting} type="submit" className="w-full gradient-rose text-white">
-              {submitting ? "Sending..." : "Send Message"}
-            </Button>
-          </div>
-        </form>
+      <section className="bg-[linear-gradient(180deg,#4A000E_0%,#5C0012_100%)] pb-12 pt-28 text-center text-[#F5EBDD]">
+        <h1 className="font-heading text-3xl font-bold text-[#F6DFC4]">Contact Us</h1>
+        <p className="mt-2 text-xs text-[#F5EBDD]/80 sm:text-sm">
+          We are here to assist you on your journey
+        </p>
       </section>
-      <Footer />
+      <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 sm:grid-cols-2">
+        <div className="space-y-4 rounded-3xl border border-[#EAD8C7] bg-[#FDF9F4] p-6">
+          <h2 className="font-heading text-xl font-bold text-[#4A000E]">Reach Out</h2>
+          <p className="flex items-center gap-2.5 text-sm text-[#4A3730]">
+            <MapPin className="h-4 w-4 text-[#740018]" />
+            12, Anna Salai, Chennai, Tamil Nadu
+          </p>
+          <p className="flex items-center gap-2.5 text-sm text-[#4A3730]">
+            <Phone className="h-4 w-4 text-[#740018]" />
+            +91 98765 43210
+          </p>
+          <p className="flex items-center gap-2.5 text-sm text-[#4A3730]">
+            <Mail className="h-4 w-4 text-[#740018]" />
+            support@diyamatrimony.com
+          </p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-3 rounded-3xl border border-[#EAD8C7] bg-[#FDF9F4] p-6">
+          {sent && (
+            <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">
+              Message sent! We will get back to you shortly.
+            </p>
+          )}
+          <input
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your Name"
+            className="w-full rounded-xl border border-[#DECBB8] bg-white px-3.5 py-2.5 text-sm"
+          />
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email Address"
+            className="w-full rounded-xl border border-[#DECBB8] bg-white px-3.5 py-2.5 text-sm"
+          />
+          <textarea
+            required
+            rows={4}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Your Message"
+            className="w-full rounded-xl border border-[#DECBB8] bg-white px-3.5 py-2.5 text-sm"
+          />
+          <button
+            type="submit"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#740018] py-2.5 font-ui text-sm font-semibold text-white"
+          >
+            <Send className="h-4 w-4" />
+            Send Message
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

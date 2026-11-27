@@ -1,297 +1,229 @@
-import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { Menu, Search, Bell, X, LayoutDashboard, MessageCircle, User, LogOut, Bookmark, Send, Inbox, Crown, Users, MoreVertical, Home, Globe, Sparkles, CreditCard, Heart, Newspaper } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { motion, AnimatePresence } from "framer-motion";
-import { useLanguage } from "@/lib/language";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { useTheme } from "@/lib/theme";
-import { useUpgrade } from "@/lib/upgrade";
-import { useAuth } from "@/lib/auth";
-import { getDashboardPath } from "@/lib/route-guards";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Menu, UserRound, X } from "lucide-react";
 
 const NAV = [
-  { to: "/", label: "Home", key: "home", icon: Home },
-  { to: "/browse", label: "Browse", key: "browse", icon: Globe },
-  { to: "/pricing", label: "Pricing", key: "pricing", icon: CreditCard },
-  { to: "/success-stories", label: "Success Stories", key: "successStories", icon: Heart },
-  { to: "/blog", label: "Blog", key: "blog", icon: Newspaper },
+  { to: "/", label: "Home" },
+  { to: "/profiles", label: "Profiles" },
+  { to: "/#pricing", label: "Pricing" },
+  { to: "/about", label: "About" },
+  { to: "/success-stories", label: "Success Stories" },
+  { to: "/help", label: "Help" },
 ];
+
+export function LogoMark({ className }: { className?: string }) {
+  const heart =
+    "M0 12C-3 8 -12 3 -12 -5C-12 -11 -6.2 -14 -2.2 -11.2C-0.8 -10.2 0 -8.6 0 -8.6C0 -8.6 0.8 -10.2 2.2 -11.2C6.2 -14 12 -11 12 -5C12 3 3 8 0 12Z";
+  return (
+    <svg viewBox="0 0 68 40" className={className} fill="none" aria-hidden="true">
+      <g
+        stroke="#F89F4D"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={heart} transform="translate(26 20) rotate(-26)" />
+        <path d={heart} transform="translate(42 20) rotate(26)" />
+      </g>
+    </svg>
+  );
+}
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { language, setLanguage, t } = useLanguage();
-  const { token, logout: authLogout, user } = useAuth();
-  const dashboardPath = getDashboardPath(user?.role ?? 'member');
-  const [showDrawer, setShowDrawer] = useState(false);
-  const { resolvedTheme } = useTheme();
-  const logoSrc = resolvedTheme === "dark" ? "/logo-dark.png" : "/logo-light.png";
-  const { openUpgrade } = useUpgrade();
-
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    authLogout();
-    navigate({ to: "/login" });
-  };
-
-  if (token) {
-    return (
-      <>
-        <MemberTopbar onOpenMenu={() => setShowDrawer(true)} />
-
-        {/* Floating Mobile Bottom Navigation Bar */}
-        <nav className="fixed bottom-4 left-4 right-4 z-40 flex h-16 items-center justify-around rounded-2xl border border-[rgba(212,175,55,0.20)] bg-card/90 px-3 py-1 shadow-glow backdrop-blur-md lg:hidden">
-          <Link to={dashboardPath} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            path.startsWith(dashboardPath) ? "text-primary" : "text-muted-foreground"
-          }`}>
-            <LayoutDashboard className="h-5 w-5" fill={path.startsWith(dashboardPath) ? "currentColor" : "none"} />
-            <span>Home</span>
-          </Link>
-          <Link to="/browse" className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            path === "/browse" ? "text-primary" : "text-muted-foreground"
-          }`}>
-            <Users className="h-5 w-5" fill={path === "/browse" ? "currentColor" : "none"} />
-            <span>Member</span>
-          </Link>
-          <Link to="/dashboard/messages" className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            path.startsWith("/dashboard/messages") ? "text-primary" : "text-muted-foreground"
-          }`}>
-            <MessageCircle className="h-5 w-5" fill={path.startsWith("/dashboard/messages") ? "currentColor" : "none"} />
-            <span>Messages</span>
-          </Link>
-          <Link to="/dashboard/profile" className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            path.startsWith("/dashboard/profile") ? "text-primary" : "text-muted-foreground"
-          }`}>
-            <User className="h-5 w-5" fill={path.startsWith("/dashboard/profile") ? "currentColor" : "none"} />
-            <span>Profile</span>
-          </Link>
-        </nav>
-
-        {/* Mobile Drawer */}
-        <AnimatePresence>
-          {showDrawer && (
-            <div className="fixed inset-0 z-50 lg:hidden">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setShowDrawer(false)}
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              />
-              <motion.div
-                initial={{ x: "100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "100%" }}
-                transition={{ type: "spring", damping: 25 }}
-                className="absolute inset-y-0 right-0 flex w-72 flex-col border-l border-[rgba(212,175,55,0.15)] bg-card shadow-2xl"
-              >
-                <header className="flex h-16 items-center justify-between border-b border-[rgba(212,175,55,0.15)] px-4">
-                  <Link to="/" className="flex items-center">
-                    <img src={logoSrc} alt="Ungal Kalyanam" className="h-16 w-auto object-contain" />
-                  </Link>
-                  <button onClick={() => setShowDrawer(false)} className="rounded-full p-1.5 hover:bg-muted">
-                    <X className="h-5 w-5 text-muted-foreground" />
-                  </button>
-                </header>
-
-                <div className="flex-1 overflow-y-auto p-4 space-y-1.5 text-left">
-                  <Link to={dashboardPath} onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><LayoutDashboard className="h-4 w-4 text-[#D4AF37]" /> Dashboard</Link>
-                  {user?.role === 'member' && (
-                    <>
-                      <Link to="/dashboard/profile" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><User className="h-4 w-4 text-[#D4AF37]" /> My Profile</Link>
-                      <Link to="/dashboard/messages" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><MessageCircle className="h-4 w-4 text-[#D4AF37]" /> Messages</Link>
-                      <Link to="/dashboard/notifications" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><Bell className="h-4 w-4 text-[#D4AF37]" /> Notifications</Link>
-                      <Link to="/saved" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><Bookmark className="h-4 w-4 text-[#D4AF37]" /> Saved Profiles</Link>
-                      <Link to="/interests-sent" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><Send className="h-4 w-4 text-[#D4AF37]" /> Interests Sent</Link>
-                      <Link to="/interests-received" onClick={() => setShowDrawer(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><Inbox className="h-4 w-4 text-[#D4AF37]" /> Interests Received</Link>
-                      <button onClick={() => { setShowDrawer(false); openUpgrade(); }} className="w-full text-left flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-muted transition-colors"><Crown className="h-4 w-4 text-[#D4AF37]" /> Upgrade Premium</button>
-                    </>
-                  )}
-
-                  <button
-                    onClick={() => { setShowDrawer(false); handleLogout(); }}
-                    className="w-full text-left mt-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/5 transition-colors"
-                  >
-                    <LogOut className="h-4 w-4" /> Logout
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-      </>
-    );
-  }
+  const isLoggedIn =
+    typeof window !== "undefined" && Boolean(localStorage.getItem("auth_token"));
 
   return (
-    <header className="sticky top-0 z-50 glass">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* Logo Image */}
-        <Link to="/" className="flex items-center shrink-0 -my-2">
-          <img
-            src={logoSrc}
-            alt="Ungal Kalyanam"
-            className="h-20 w-auto object-contain"
-          />
+    <header className="absolute inset-x-0 top-0 z-50">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:h-24 lg:px-10">
+        {/* Logo */}
+        <Link to="/" className="flex shrink-0 items-center gap-2.5">
+          <LogoMark className="h-8 w-auto sm:h-9 lg:h-11" />
+          <span className="flex flex-col leading-none">
+            <span className="font-heading text-lg font-semibold text-cream sm:text-xl lg:text-[27px]">
+              Diya Matrimony
+            </span>
+            <span className="mt-1.5 font-ui text-[7px] font-medium tracking-[0.3em] text-gold sm:text-[8px]">
+              MATCH · CONNECT · MARRY
+            </span>
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-0.5 md:flex">
+        {/* Desktop nav links */}
+        <nav className="hidden items-center gap-7 lg:flex xl:gap-9">
           {NAV.map((n) => {
             const active = path === n.to;
             return (
               <Link
                 key={n.to}
-                to={n.to}
-                className={`rounded-full px-3.5 py-2 text-sm font-medium transition-all duration-200 inline-flex items-center gap-1.5 ${
+                to={n.to as never}
+                className={`relative font-body text-[15px] font-medium transition-colors ${
                   active
-                    ? "bg-[rgba(212,175,55,0.12)] text-[#D4AF37] dark:text-[#FFD966]"
-                    : "text-foreground/70 hover:bg-[rgba(212,175,55,0.08)] hover:text-foreground"
+                    ? "text-white"
+                    : "text-cream hover:text-gold"
                 }`}
               >
-                <n.icon className="h-4 w-4" />
-                {t(n.key)}
+                {n.label}
+                {active && (
+                  <span className="absolute -bottom-2.5 left-0 h-0.5 w-full rounded-full bg-gold" />
+                )}
               </Link>
             );
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
-          <ThemeToggle />
-          {/* Language Toggle */}
-          <button
-            onClick={() => setLanguage(language === "en" ? "ta" : "en")}
-            className="flex items-center gap-1 rounded-full border border-[rgba(212,175,55,0.30)] bg-[rgba(212,175,55,0.06)] px-3 py-1.5 text-xs font-bold hover:bg-[rgba(212,175,55,0.12)] transition-colors"
-            title="Switch Language"
-          >
-            <span className={language === "en" ? "text-[#D4AF37]" : "text-muted-foreground"}>EN</span>
-            <span className="text-muted-foreground/40">|</span>
-            <span className={language === "ta" ? "text-[#D4AF37]" : "text-muted-foreground"}>தமிழ்</span>
-          </button>
-          <Button asChild variant="ghost" size="sm" className="hover:text-[#D4AF37]">
-            <Link to="/login">{t("login")}</Link>
-          </Button>
-          <Button
-            asChild
-            size="sm"
-            className="gradient-gold text-[#1A0808] font-semibold shadow-gold hover:opacity-90 transition-all"
-          >
-            <Link to="/register">{t("joinFree")}</Link>
-          </Button>
+        {/* Desktop actions */}
+        <div className="hidden items-center gap-3 lg:flex">
+          {isLoggedIn ? (
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] transition-colors hover:bg-gold/90"
+            >
+              <UserRound className="h-4 w-4" />
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 rounded-full border border-gold px-5 py-2.5 font-ui text-sm font-medium text-cream transition-colors hover:border-gold hover:text-gold"
+              >
+                <UserRound className="h-4 w-4" />
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] transition-colors hover:bg-gold/90"
+              >
+                Register Free
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          )}
         </div>
 
-        <button className="md:hidden p-2" onClick={() => setOpen(!open)} aria-label="Menu">
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        {/* Mobile hamburger */}
+        <button
+          className="p-2 text-cream lg:hidden"
+          onClick={() => setOpen(!open)}
+          aria-label="Menu"
+          aria-expanded={open}
+        >
+          {open ? (
+            <X className="h-7 w-7" />
+          ) : (
+            <Menu className="h-7 w-7" strokeWidth={2.5} />
+          )}
         </button>
       </div>
 
+      {/* Mobile sidebar drawer */}
       <AnimatePresence>
         {open && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="border-t border-[rgba(212,175,55,0.15)] bg-background md:hidden"
-          >
-            <div className="flex flex-col p-4">
-              {NAV.map((n) => (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setOpen(false)}
+              className="fixed inset-0 bg-black/55 backdrop-blur-xs"
+              aria-hidden="true"
+            />
+
+            {/* Slide-in sidebar */}
+            <motion.aside
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 280 }}
+              className="fixed bottom-0 right-0 top-0 flex w-[280px] max-w-[82vw] flex-col border-l border-gold/25 bg-[linear-gradient(180deg,#4A000E_0%,#6A0016_60%,#3D000B_100%)] shadow-2xl"
+              aria-label="Mobile navigation"
+            >
+              {/* Sidebar header */}
+              <div className="flex items-center justify-between border-b border-gold/20 px-5 py-4">
                 <Link
-                  key={n.to}
-                  to={n.to}
+                  to="/"
                   onClick={() => setOpen(false)}
-                  className={`rounded-xl px-3 py-2.5 text-sm font-medium transition-colors flex items-center gap-2 ${
-                    path === n.to ? "text-[#D4AF37] bg-[rgba(212,175,55,0.08)]" : "hover:bg-muted"
-                  }`}
+                  className="flex items-center gap-2.5"
                 >
-                  <n.icon className="h-4 w-4" style={{ color: "#D4AF37" }} />
-                  {t(n.key)}
+                  <LogoMark className="h-7 w-auto" />
+                  <span className="font-heading text-base font-semibold text-cream">
+                    Diya Matrimony
+                  </span>
                 </Link>
-              ))}
-              <div className="mt-3 flex flex-col gap-2">
-                <div className="flex items-center justify-between rounded-xl border border-[rgba(212,175,55,0.20)] bg-[rgba(212,175,55,0.05)] px-4 py-2.5">
-                  <span className="text-sm font-medium">Theme</span>
-                  <ThemeToggle />
-                </div>
                 <button
-                  onClick={() => setLanguage(language === "en" ? "ta" : "en")}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(212,175,55,0.20)] bg-[rgba(212,175,55,0.05)] px-4 py-2.5 text-sm font-bold hover:bg-[rgba(212,175,55,0.10)] transition-colors w-full"
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg p-1.5 text-cream/80 transition-colors hover:bg-white/10 hover:text-white"
+                  aria-label="Close menu"
                 >
-                  <span className={language === "en" ? "text-[#D4AF37]" : "text-muted-foreground"}>English</span>
-                  <span className="text-muted-foreground/40">|</span>
-                  <span className={language === "ta" ? "text-[#D4AF37]" : "text-muted-foreground"}>தமிழ்</span>
+                  <X className="h-6 w-6" />
                 </button>
-                <div className="flex gap-2">
-                  <Button asChild variant="outline" className="flex-1 border-[rgba(212,175,55,0.30)] hover:border-[#D4AF37]" onClick={() => setOpen(false)}>
-                    <Link to="/login">{t("login")}</Link>
-                  </Button>
-                  <Button
-                    asChild
-                    className="flex-1 gradient-gold text-[#1A0808] font-semibold"
-                    onClick={() => setOpen(false)}
-                  >
-                    <Link to="/register">{t("joinFree")}</Link>
-                  </Button>
-                </div>
               </div>
-            </div>
-          </motion.div>
+
+              {/* Nav links */}
+              <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-4 py-5">
+                {NAV.map((n) => {
+                  const active = path === n.to;
+                  return (
+                    <Link
+                      key={n.to}
+                      to={n.to as never}
+                      onClick={() => setOpen(false)}
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 font-body text-[15px] font-medium transition-colors ${
+                        active
+                          ? "bg-gold/15 text-white"
+                          : "text-cream/90 hover:bg-gold/10 hover:text-gold"
+                      }`}
+                    >
+                      <span>{n.label}</span>
+                      {active && <span className="h-1.5 w-1.5 rounded-full bg-gold" />}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* Auth actions */}
+              <div className="flex flex-col gap-2.5 border-t border-gold/20 p-5">
+                {isLoggedIn ? (
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] shadow-md transition-colors hover:bg-gold/90"
+                  >
+                    <UserRound className="h-4 w-4" />
+                    Dashboard
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-gold/80 px-5 py-2.5 font-ui text-sm font-medium text-cream transition-colors hover:border-gold hover:bg-gold/10 hover:text-gold"
+                    >
+                      <UserRound className="h-4 w-4" />
+                      Login
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] shadow-md transition-colors hover:bg-gold/90"
+                    >
+                      Register Free
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </>
+                )}
+              </div>
+            </motion.aside>
+          </div>
         )}
       </AnimatePresence>
-    </header>
-  );
-}
-
-export function MemberTopbar({ onOpenMenu }: { onOpenMenu?: () => void }) {
-  const { t } = useLanguage();
-  const { resolvedTheme } = useTheme();
-  const logoSrc = resolvedTheme === "dark" ? "/logo-dark.png" : "/logo-light.png";
-  const navigate = useNavigate();
-  const [searchVal, setSearchVal] = useState("");
-  const { user } = useAuth();
-  const dashboardPath = getDashboardPath(user?.role ?? 'member');
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && searchVal.trim()) {
-      navigate({ to: "/search", search: { q: searchVal.trim() } });
-    }
-  };
-
-  return (
-    <header className="sticky top-0 z-40 glass">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" className="flex items-center shrink-0 -my-2">
-          <img
-            src={logoSrc}
-            alt="Ungal Kalyanam"
-            className="h-20 w-auto object-contain"
-          />
-        </Link>
-        <div className="hidden flex-1 max-w-md md:block">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#D4AF37]" />
-            <input
-              placeholder="Search by name, ID, city, caste..."
-              value={searchVal}
-              onChange={(e) => setSearchVal(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              className="h-10 w-full rounded-full border border-[rgba(212,175,55,0.25)] bg-background pl-10 pr-4 text-sm outline-none focus:border-[#D4AF37] transition-colors"
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <ThemeToggle />
-          <Button asChild variant="ghost" size="icon" className="h-9 w-9 hover:text-[#D4AF37]">
-            <Link to="/dashboard/notifications"><Bell className="h-5 w-5" /></Link>
-          </Button>
-          <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex border-[rgba(212,175,55,0.30)] hover:border-[#D4AF37] hover:text-[#D4AF37]">
-            <Link to={dashboardPath}>{t("dashboard")}</Link>
-          </Button>
-          <button onClick={onOpenMenu} className="p-1.5 hover:bg-muted rounded-full transition-colors">
-            <MoreVertical className="h-5 w-5 text-muted-foreground" />
-          </button>
-        </div>
-      </div>
     </header>
   );
 }

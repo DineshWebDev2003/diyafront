@@ -48,44 +48,6 @@ const CITY_FALLBACK = [
   "Tirunelveli",
 ];
 
-const FEATURED_PROFILES = [
-  {
-    img: "/avatars/avatar_bride_green.png",
-    name: "Priyanka M.",
-    age: "25",
-    degree: "B.Tech",
-    city: "Chennai",
-  },
-  {
-    img: "/avatars/avatar_groom_maroon.png",
-    name: "Rohan K.",
-    age: "28",
-    degree: "MBA",
-    city: "Bengaluru",
-  },
-  {
-    img: "/avatars/avatar_bride_white.png",
-    name: "Sneha R.",
-    age: "26",
-    degree: "MBBS",
-    city: "Coimbatore",
-  },
-  {
-    img: "/avatar-male.png",
-    name: "Arjun S.",
-    age: "29",
-    degree: "MS",
-    city: "Madurai",
-  },
-  {
-    img: "/avatar-female.png",
-    name: "Divya P.",
-    age: "27",
-    degree: "B.Arch",
-    city: "Trichy",
-  },
-];
-
 export const Route = createFileRoute("/")({
   component: Home,
 });
@@ -132,6 +94,7 @@ function Home() {
   const [religionOpts, setReligionOpts] = useState<string[]>(RELIGION_FALLBACK);
   const [cityOpts, setCityOpts] = useState<string[]>(CITY_FALLBACK);
   const [featuredProfiles, setFeaturedProfiles] = useState<FeaturedMember[]>([]);
+  const [featuredLoading, setFeaturedLoading] = useState(true);
   const [featuredIdx, setFeaturedIdx] = useState(0);
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
@@ -159,22 +122,14 @@ function Home() {
       .finally(() => setPlansLoading(false));
 
     apiGet<{ data?: FeaturedMember[] } | FeaturedMember[]>("/members/featured")
-      .then(async (res) => {
+      .then((res) => {
         const list = Array.isArray(res) ? res : (res.data ?? []);
-        if (list.length > 0) {
-          setFeaturedProfiles(list);
-        } else {
-          const browse = await apiGet<{ data?: FeaturedMember[] }>("/members/browse", {
-            per_page: 8,
-          });
-          setFeaturedProfiles(browse.data ?? []);
-        }
+        setFeaturedProfiles(list);
       })
       .catch(() => {
-        apiGet<{ data?: FeaturedMember[] }>("/members/browse", { per_page: 8 })
-          .then((b) => setFeaturedProfiles(b.data ?? []))
-          .catch(() => {});
-      });
+        setFeaturedProfiles([]);
+      })
+      .finally(() => setFeaturedLoading(false));
   }, []);
 
   const findMatch = () => {
@@ -519,7 +474,19 @@ function Home() {
             </button>
 
             <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-              {visibleFeatured.map((p) => {
+              {featuredLoading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-[320px] animate-pulse rounded-2xl bg-[#FAF3EA]/15"
+                  />
+                ))
+              ) : visibleFeatured.length === 0 ? (
+                <div className="col-span-full rounded-2xl border border-[#E5C9A8]/30 bg-[#3B000B]/50 py-10 text-center font-body text-sm text-[#F5EBDD]/80">
+                  No featured profiles available right now.
+                </div>
+              ) : (
+              visibleFeatured.map((p) => {
                 const imgSrc =
                   resolveMedia(p.photo) ||
                   (p.gender === "male" ? "/avatar-male.png" : "/avatar-female.png");
@@ -563,7 +530,8 @@ function Home() {
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
 
             <button

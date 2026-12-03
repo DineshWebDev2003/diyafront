@@ -684,21 +684,39 @@ function UsersTab({ token }: { token: string }) {
   const featuredTotal = featuredCountData?.total ?? featuredCountData?.meta?.total ?? 0;
 
   const users = data?.data ?? [];
+  const [actionErr, setActionErr] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const runBulk = async (endpoint: string) => {
     if (selected.length === 0) return;
-    await apiRequest(endpoint, {
-      method: "POST",
-      token,
-      body: { ids: selected, user_ids: selected },
-    });
-    setSelected([]);
-    qc.invalidateQueries({ queryKey: ["admin-users"] });
+    setActionErr(null);
+    try {
+      await apiRequest(endpoint, {
+        method: "POST",
+        token,
+        body: { ids: selected, user_ids: selected },
+      });
+      setSelected([]);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-users-featured-count"] });
+    } catch (e: any) {
+      setActionErr(e?.message || "Bulk action failed");
+    }
   };
 
   const deleteUser = async (id: number) => {
-    await apiRequest(`/admin/users/${id}`, { method: "DELETE", token });
-    qc.invalidateQueries({ queryKey: ["admin-users"] });
+    if (!window.confirm("Delete this member permanently?")) return;
+    setActionErr(null);
+    setDeletingId(id);
+    try {
+      await apiRequest(`/admin/users/${id}/delete`, { method: "POST", token });
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-users-featured-count"] });
+    } catch (e: any) {
+      setActionErr(e?.message || "Failed to delete member");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const [userFormOpen, setUserFormOpen] = useState(false);
@@ -884,6 +902,7 @@ function UsersTab({ token }: { token: string }) {
 
       {isLoading && <LoadingCards count={3} />}
       {error && <ErrorBox message={(error as Error).message} />}
+      {actionErr && <ErrorBox message={actionErr} />}
 
       {!isLoading && !error && (
         <div className="overflow-x-auto rounded-2xl border border-[#E5D7C6] bg-white shadow-xs">
@@ -984,8 +1003,9 @@ function UsersTab({ token }: { token: string }) {
                       </button>
                       <button
                         type="button"
+                        disabled={deletingId === u.id}
                         onClick={() => deleteUser(u.id)}
-                        className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                        className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
                         title="Delete member"
                       >
                         <Trash2 className="h-4 w-4" />

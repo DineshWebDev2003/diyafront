@@ -37,10 +37,26 @@ export async function apiRequest<T>(
       }
     }
   }
+  const rawMethod = (options.method ?? "GET").toUpperCase();
+  const spoofMethod = rawMethod === "PUT" || rawMethod === "PATCH" || rawMethod === "DELETE";
+  const fetchMethod = spoofMethod ? "POST" : rawMethod;
+
+  let payload = options.body;
+  if (spoofMethod) {
+    if (payload === undefined) {
+      payload = { _method: rawMethod };
+    } else if (payload !== null && typeof payload === "object" && !Array.isArray(payload)) {
+      payload = { ...(payload as Record<string, unknown>), _method: rawMethod };
+    }
+  }
+
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
-  if (options.body !== undefined) {
+  if (spoofMethod) {
+    headers["X-HTTP-Method-Override"] = rawMethod;
+  }
+  if (payload !== undefined) {
     headers["Content-Type"] = "application/json";
   }
   if (options.token) {
@@ -48,9 +64,9 @@ export async function apiRequest<T>(
   }
 
   const res = await fetch(url.toString(), {
-    method: options.method ?? "GET",
+    method: fetchMethod,
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
   });
 
   const text = await res.text();

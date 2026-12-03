@@ -44,7 +44,7 @@ function ForgotPasswordPage() {
         method: "POST",
         body: {
           email,
-          token,
+          otp: token,
           password,
           password_confirmation: password,
         },

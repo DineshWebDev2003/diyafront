@@ -4,8 +4,10 @@ import { useState } from "react";
 import {
   CalendarCheck,
   Clock,
+  Crown,
   FileText,
   LayoutDashboard,
+  Lock,
   LogOut,
   Plus,
   StickyNote,
@@ -13,13 +15,16 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
+import { ChangePasswordCard } from "@/components/account/ChangePasswordCard";
+import { PlanRequestsTab } from "@/components/admin/PlanRequestsTab";
+import { MemberFormModal } from "@/components/admin/MemberFormModal";
 import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/staff")({
   component: StaffPortalPage,
 });
 
-type StaffTab = "dashboard" | "leads" | "attendance" | "notes";
+type StaffTab = "dashboard" | "leads" | "planRequests" | "attendance" | "notes" | "security";
 
 function getStaffToken() {
   if (typeof window === "undefined") return null;
@@ -33,6 +38,10 @@ function StaffPortalPage() {
   const [noteText, setNoteText] = useState("");
   const [leadName, setLeadName] = useState("");
   const [leadPhone, setLeadPhone] = useState("");
+  const [leadSearch, setLeadSearch] = useState("");
+  const [leadRemarkDraft, setLeadRemarkDraft] = useState<Record<number, string>>({});
+  const [leadFollowUpDraft, setLeadFollowUpDraft] = useState<Record<number, string>>({});
+  const [createUserOpen, setCreateUserOpen] = useState(false);
 
   const { data: dash } = useQuery({
     queryKey: ["staff-dashboard", token],
@@ -41,8 +50,12 @@ function StaffPortalPage() {
   });
 
   const { data: leadsData } = useQuery({
-    queryKey: ["staff-leads", token],
-    queryFn: () => apiRequest<{ data?: any[] }>("/staff/leads", { token }),
+    queryKey: ["staff-leads", token, leadSearch],
+    queryFn: () =>
+      apiRequest<{ data?: any[] }>(
+        `/staff/leads${leadSearch.trim() ? `?search=${encodeURIComponent(leadSearch.trim())}` : ""}`,
+        { token },
+      ),
     enabled: Boolean(token) && tab === "leads",
   });
 
@@ -110,8 +123,10 @@ function StaffPortalPage() {
           {[
             { key: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
             { key: "leads" as const, label: "My Leads", icon: UserPlus },
+            { key: "planRequests" as const, label: "Plan Requests", icon: Crown },
             { key: "attendance" as const, label: "Attendance", icon: CalendarCheck },
             { key: "notes" as const, label: "Notes", icon: StickyNote },
+            { key: "security" as const, label: "Change Password", icon: Lock },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -133,7 +148,18 @@ function StaffPortalPage() {
 
       <main className="mx-auto max-w-[1200px] p-4 sm:p-6">
         {tab === "dashboard" && (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCreateUserOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#740018] px-5 py-2 font-ui text-xs font-semibold text-white shadow-sm hover:bg-[#5C0013]"
+              >
+                <UserPlus className="h-4 w-4" />
+                Create Member (Full Profile)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div className="rounded-2xl border border-[#E5D7C6] bg-white p-4">
               <p className="text-xs text-[#6E564C]">Total Leads</p>
               <p className="mt-1 font-heading text-2xl font-bold text-[#740018]">
@@ -168,6 +194,7 @@ function StaffPortalPage() {
                 Check Out
               </button>
             </div>
+          </div>
           </div>
         )}
 
@@ -212,11 +239,123 @@ function StaffPortalPage() {
               </button>
             </form>
 
-            <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E5D7C6] bg-white p-3.5">
+              <input
+                type="text"
+                value={leadSearch}
+                onChange={(e) => setLeadSearch(e.target.value)}
+                placeholder="Search by Request ID (e.g. PR...), Name, or Phone…"
+                className="flex-1 rounded-xl border border-[#DECBB8] px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-3">
               {(Array.isArray(leadsData) ? leadsData : (leadsData?.data ?? [])).map((l: any) => (
-                <div key={l.id} className="flex justify-between rounded-xl border border-[#E5D7C6] bg-white p-3.5 text-sm">
-                  <span className="font-semibold">{l.name} · {l.phone}</span>
-                  <span className="text-xs font-semibold text-[#740018]">{l.status || "new"}</span>
+                <div
+                  key={l.id}
+                  className="space-y-2.5 rounded-2xl border border-[#E5D7C6] bg-white p-4 text-xs shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="mr-2 inline-block rounded bg-[#740018]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#740018]">
+                        REQ: {l.display_id}
+                      </span>
+                      <span className="rounded-full bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-semibold text-[#6E564C]">
+                        {l.source || "Lead"}
+                      </span>
+                      <p className="mt-1 font-heading text-sm font-bold text-[#2D090F]">
+                        {l.name} · {l.phone}
+                      </p>
+                      {l.email && <p className="text-[11px] text-[#846E65]">{l.email}</p>}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={l.status || "New"}
+                        onChange={async (e) => {
+                          await apiRequest(`/staff/leads/${l.id}`, {
+                            method: "PUT",
+                            token,
+                            body: { status: e.target.value },
+                          });
+                          qc.invalidateQueries({ queryKey: ["staff-leads"] });
+                        }}
+                        className="rounded-xl border border-[#DECBB8] bg-[#FAF3EA] px-3 py-1.5 text-xs font-semibold text-[#740018]"
+                      >
+                        {["New", "Contacted", "Qualified", "Follow Up", "Converted", "Rejected", "Lost"].map(
+                          (st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Remarks & Follow-Up History */}
+                  {Array.isArray(l.notes) && l.notes.length > 0 && (
+                    <div className="space-y-1.5 rounded-xl bg-[#FDF9F4] p-2.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6E564C]">
+                        Follow-up Remarks
+                      </p>
+                      {l.notes.map((n: any) => (
+                        <div key={n.id} className="rounded-lg border border-[#EAD8C7] bg-white px-2.5 py-1.5 text-[11px]">
+                          <p className="text-[#2D090F]">{n.note}</p>
+                          <p className="mt-0.5 text-[10px] text-[#846E65]">
+                            {n.author?.name || "Staff"} ·{" "}
+                            {n.created_at ? new Date(n.created_at).toLocaleString() : ""}
+                            {n.follow_up_at
+                              ? ` · Due: ${new Date(n.follow_up_at).toLocaleDateString()}`
+                              : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Add Follow-up Remark */}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={leadRemarkDraft[l.id] || ""}
+                      onChange={(e) =>
+                        setLeadRemarkDraft((prev) => ({ ...prev, [l.id]: e.target.value }))
+                      }
+                      placeholder="Add call remark / follow-up note…"
+                      className="min-w-[200px] flex-1 rounded-xl border border-[#DECBB8] px-3 py-1.5 text-xs"
+                    />
+                    <input
+                      type="date"
+                      value={leadFollowUpDraft[l.id] || ""}
+                      onChange={(e) =>
+                        setLeadFollowUpDraft((prev) => ({ ...prev, [l.id]: e.target.value }))
+                      }
+                      className="rounded-xl border border-[#DECBB8] px-2.5 py-1.5 text-xs"
+                      title="Next follow-up date"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const note = (leadRemarkDraft[l.id] || "").trim();
+                        if (!note) return;
+                        await apiRequest(`/staff/leads/${l.id}/notes`, {
+                          method: "POST",
+                          token,
+                          body: {
+                            note,
+                            follow_up_at: leadFollowUpDraft[l.id] || undefined,
+                          },
+                        });
+                        setLeadRemarkDraft((prev) => ({ ...prev, [l.id]: "" }));
+                        setLeadFollowUpDraft((prev) => ({ ...prev, [l.id]: "" }));
+                        qc.invalidateQueries({ queryKey: ["staff-leads"] });
+                      }}
+                      className="rounded-xl bg-[#740018] px-3.5 py-1.5 font-ui text-xs font-semibold text-white hover:bg-[#5C0013]"
+                    >
+                      Save Remark
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -284,7 +423,22 @@ function StaffPortalPage() {
             </div>
           </div>
         )}
+
+        {tab === "planRequests" && <PlanRequestsTab token={token} />}
+
+        {tab === "security" && <ChangePasswordCard token={token} />}
       </main>
+
+      <MemberFormModal
+        open={createUserOpen}
+        token={token}
+        mode="staff"
+        onClose={() => setCreateUserOpen(false)}
+        onSaved={() => {
+          qc.invalidateQueries({ queryKey: ["staff-dashboard"] });
+          qc.invalidateQueries({ queryKey: ["admin-members-lookup"] });
+        }}
+      />
     </div>
   );
 }

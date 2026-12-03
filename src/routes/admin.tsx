@@ -5,6 +5,7 @@ import {
   Activity,
   BadgeCheck,
   BarChart3,
+  Check,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -54,6 +55,9 @@ import {
   ReportsAndBulkTab,
   StaffAndRolesTab,
 } from "@/components/admin/AdminExtraTabs";
+import { PlanRequestsTab } from "@/components/admin/PlanRequestsTab";
+import { MemberFormModal, type MemberFormInitial } from "@/components/admin/MemberFormModal";
+import { PLAN_CARD_THEMES, type PlanThemeKey, formatPeriodValue, formatQuotaValue } from "@/lib/planThemes";
 import { apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/admin")({
@@ -64,6 +68,7 @@ type TabKey =
   | "dashboard"
   | "users"
   | "plans"
+  | "planRequests"
   | "leads"
   | "payments"
   | "tickets"
@@ -97,6 +102,7 @@ const NAV_ITEMS: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] 
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "users", label: "Members", icon: Users },
   { key: "plans", label: "Packages", icon: Package },
+  { key: "planRequests", label: "Plan Requests", icon: Crown },
   { key: "leads", label: "Leads", icon: UserPlus },
   { key: "payments", label: "Payments", icon: CreditCard },
   { key: "tickets", label: "Support", icon: Headphones },
@@ -114,9 +120,27 @@ function getStoredToken() {
   return localStorage.getItem("admin_token");
 }
 
+function getInitialAdminParams() {
+  if (typeof window === "undefined") {
+    return { tab: "dashboard" as TabKey, requestId: null as number | null, planId: null as number | null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get("tab") as TabKey | null;
+  const reqId = Number(params.get("requestId"));
+  const pId = Number(params.get("planId"));
+  return {
+    tab: rawTab || ("dashboard" as TabKey),
+    requestId: Number.isFinite(reqId) && reqId > 0 ? reqId : null,
+    planId: Number.isFinite(pId) && pId > 0 ? pId : null,
+  };
+}
+
 function AdminPanelPage() {
+  const initialParams = getInitialAdminParams();
   const [token, setToken] = useState<string | null>(getStoredToken);
-  const [tab, setTab] = useState<TabKey>("dashboard");
+  const [tab, setTab] = useState<TabKey>(initialParams.tab);
+  const [highlightRequestId] = useState<number | null>(initialParams.requestId);
+  const [defaultPlanId] = useState<number | null>(initialParams.planId);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -215,6 +239,14 @@ function AdminPanelPage() {
           {tab === "dashboard" && <DashboardTab token={token} />}
           {tab === "users" && <UsersTab token={token} />}
           {tab === "plans" && <PlansTab token={token} />}
+          {tab === "planRequests" && (
+            <PlanRequestsTab
+              token={token}
+              isAdmin
+              highlightRequestId={highlightRequestId}
+              defaultPlanId={defaultPlanId}
+            />
+          )}
           {tab === "leads" && <LeadsTab token={token} />}
           {tab === "payments" && <PaymentsTab token={token} />}
           {tab === "tickets" && <TicketsTab token={token} />}
@@ -639,97 +671,44 @@ function UsersTab({ token }: { token: string }) {
   };
 
   const [userFormOpen, setUserFormOpen] = useState(false);
-  const [editingUserId, setEditingUserId] = useState<number | null>(null);
-  const [uName, setUName] = useState("");
-  const [uEmail, setUEmail] = useState("");
-  const [uPhone, setUPhone] = useState("");
-  const [uGender, setUGender] = useState<"female" | "male" | "other">("female");
-  const [uRole, setURole] = useState("member");
-  const [uPassword, setUPassword] = useState("");
-  const [uConfirmPassword, setUConfirmPassword] = useState("");
-  const [showUPass, setShowUPass] = useState(false);
-  const [showUConfirmPass, setShowUConfirmPass] = useState(false);
-  const [uError, setUError] = useState<string | null>(null);
-  const [uSaving, setUSaving] = useState(false);
+  const [editingMember, setEditingMember] = useState<MemberFormInitial | null>(null);
 
   const openCreateUser = () => {
-    setEditingUserId(null);
-    setUName("");
-    setUEmail("");
-    setUPhone("");
-    setUGender("female");
-    setURole("member");
-    setUPassword("");
-    setUConfirmPassword("");
-    setShowUPass(false);
-    setShowUConfirmPass(false);
-    setUError(null);
+    setEditingMember(null);
     setUserFormOpen(true);
   };
 
   const openEditUser = (u: any) => {
-    setEditingUserId(u.id);
-    setUName(u.name || "");
-    setUEmail(u.email || "");
-    setUPhone(u.phone || "");
-    setUGender((u.gender as "female" | "male" | "other") || "female");
-    setURole(u.role || "member");
-    setUPassword("");
-    setUConfirmPassword("");
-    setShowUPass(false);
-    setShowUConfirmPass(false);
-    setUError(null);
+    const p = u.profile ?? {};
+    setEditingMember({
+      id: u.id,
+      name: u.name || "",
+      email: u.email || "",
+      phone: u.phone || "",
+      gender: u.gender || "female",
+      role: u.role || "member",
+      dob: u.dob || p.dob || "",
+      photo: p.photo || null,
+      bio: p.bio || "",
+      height: p.height || "",
+      maritalStatus: p.marital_status || p.maritalStatus || "Never Married",
+      blood_group: p.blood_group || "",
+      skinColour: p.skin_colour || p.skinColour || "",
+      smoking_status: p.smoking_status || "no",
+      drinking_status: p.drinking_status || "no",
+      religion: p.religion || "",
+      community: p.community || "",
+      motherTongue: p.mother_tongue || p.motherTongue || "Tamil",
+      state: p.state || "",
+      city: p.city || "",
+      education: p.education || "",
+      profession: p.profession || "",
+      income: p.income || "",
+      premium: Boolean(p.premium),
+      verified: Boolean(p.verified),
+      planId: u.active_subscription?.plan_id ?? null,
+    });
     setUserFormOpen(true);
-  };
-
-  const saveUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUError(null);
-    if (!editingUserId && uPassword.length < 8) {
-      setUError("Password must be at least 8 characters.");
-      return;
-    }
-    if (uPassword && uPassword.length < 8) {
-      setUError("Password must be at least 8 characters.");
-      return;
-    }
-    if (uPassword !== uConfirmPassword) {
-      setUError("Password and Confirm Password do not match.");
-      return;
-    }
-    setUSaving(true);
-    try {
-      if (editingUserId) {
-        const body: Record<string, any> = {
-          name: uName,
-          email: uEmail,
-          phone: uPhone,
-          gender: uGender,
-          role: uRole,
-        };
-        if (uPassword) body.password = uPassword;
-        await apiRequest(`/admin/users/${editingUserId}`, { method: "PUT", token, body });
-      } else {
-        await apiRequest("/admin/users", {
-          method: "POST",
-          token,
-          body: {
-            name: uName,
-            email: uEmail,
-            phone: uPhone,
-            gender: uGender,
-            role: uRole,
-            password: uPassword,
-          },
-        });
-      }
-      setUserFormOpen(false);
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-    } catch (err: any) {
-      setUError(err?.message || "Failed to save user.");
-    } finally {
-      setUSaving(false);
-    }
   };
 
   return (
@@ -891,151 +870,14 @@ function UsersTab({ token }: { token: string }) {
         </div>
       )}
 
-      {userFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={saveUser}
-            className="w-full max-w-lg space-y-4 rounded-2xl border border-[#E5D7C6] bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-heading text-lg font-bold text-[#4A000E]">
-                {editingUserId ? "Edit User" : "Create New User"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setUserFormOpen(false)}
-                className="rounded-lg p-1 text-[#846E65] hover:bg-[#FAF3EA]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={uName}
-                  onChange={(e) => setUName(e.target.value)}
-                  placeholder="Full name"
-                  className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={uEmail}
-                  onChange={(e) => setUEmail(e.target.value)}
-                  placeholder="user@example.com"
-                  className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Mobile Number</label>
-                <input
-                  type="tel"
-                  required={!editingUserId}
-                  value={uPhone}
-                  onChange={(e) => setUPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Gender</label>
-                <select
-                  value={uGender}
-                  onChange={(e) => setUGender(e.target.value as "female" | "male" | "other")}
-                  className="w-full rounded-xl border border-[#DECBB8] bg-white px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
-                >
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Role</label>
-                <select
-                  value={uRole}
-                  onChange={(e) => setURole(e.target.value)}
-                  className="w-full rounded-xl border border-[#DECBB8] bg-white px-3 py-2 text-xs focus:border-[#740018] focus:outline-none"
-                >
-                  <option value="member">Member</option>
-                  <option value="staff">Staff</option>
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">
-                  {editingUserId ? "New Password (optional)" : "Password"}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showUPass ? "text" : "password"}
-                    required={!editingUserId}
-                    value={uPassword}
-                    onChange={(e) => setUPassword(e.target.value)}
-                    placeholder="Min 8 characters"
-                    className="w-full rounded-xl border border-[#DECBB8] py-2 pl-3 pr-9 text-xs focus:border-[#740018] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowUPass((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#846E65] hover:text-[#4A000E]"
-                    aria-label={showUPass ? "Hide password" : "Show password"}
-                  >
-                    {showUPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#4C2A24]">Confirm Password</label>
-                <div className="relative">
-                  <input
-                    type={showUConfirmPass ? "text" : "password"}
-                    required={!editingUserId || uPassword.length > 0}
-                    value={uConfirmPassword}
-                    onChange={(e) => setUConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
-                    className="w-full rounded-xl border border-[#DECBB8] py-2 pl-3 pr-9 text-xs focus:border-[#740018] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowUConfirmPass((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#846E65] hover:text-[#4A000E]"
-                    aria-label={showUConfirmPass ? "Hide confirm password" : "Show confirm password"}
-                  >
-                    {showUConfirmPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {uError && <p className="text-xs font-medium text-red-600">{uError}</p>}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setUserFormOpen(false)}
-                className="rounded-xl border border-[#DECBB8] px-4 py-2 font-ui text-xs font-semibold text-[#6E564C] hover:bg-[#FAF3EA]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={uSaving}
-                className="rounded-xl bg-[#740018] px-4 py-2 font-ui text-xs font-semibold text-white hover:bg-[#5E0013] disabled:opacity-60"
-              >
-                {uSaving ? "Saving…" : editingUserId ? "Update User" : "Create User"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <MemberFormModal
+        open={userFormOpen}
+        token={token}
+        mode="admin"
+        initial={editingMember}
+        onClose={() => setUserFormOpen(false)}
+        onSaved={() => qc.invalidateQueries({ queryKey: ["admin-users"] })}
+      />
     </div>
   );
 }
@@ -1045,23 +887,37 @@ type AdminPlan = {
   name: string;
   price: number;
   period?: string;
+  color?: string | null;
   popular?: boolean;
   credits?: number;
   contact_quota?: number;
   message_quota?: number;
+  image_upload_limit?: number;
   features?: string[];
   is_active?: boolean;
 };
+
+const PREBUILT_PLAN_FEATURES = [
+  "Contact profile views",
+  "Send interest to profiles",
+  "Chat with matches",
+  "Gallery access",
+  "Profile highlights",
+  "Until marriage",
+];
 
 function PlansTab({ token }: { token: string }) {
   const qc = useQueryClient();
   const [editingPlan, setEditingPlan] = useState<Partial<AdminPlan> | null>(null);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("0");
-  const [period, setPeriod] = useState("3 Months");
+  const [validityType, setValidityType] = useState<"days" | "months" | "unlimited">("months");
+  const [validityCount, setValidityCount] = useState("3");
   const [credits, setCredits] = useState("0");
   const [contactQuota, setContactQuota] = useState("0");
   const [messageQuota, setMessageQuota] = useState("0");
+  const [imageUploadLimit, setImageUploadLimit] = useState("6");
+  const [cardColor, setCardColor] = useState<PlanThemeKey>("maroon");
   const [popular, setPopular] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [featuresText, setFeaturesText] = useState("");
@@ -1077,10 +933,13 @@ function PlansTab({ token }: { token: string }) {
     setEditingPlan({});
     setName("");
     setPrice("1999");
-    setPeriod("3 Months");
+    setValidityType("months");
+    setValidityCount("3");
     setCredits("30");
     setContactQuota("30");
     setMessageQuota("100");
+    setImageUploadLimit("6");
+    setCardColor("maroon");
     setPopular(false);
     setIsActive(true);
     setFeaturesText("Unlimited Profile Views\n30 Verified Contact Numbers\nDirect Chat");
@@ -1091,10 +950,29 @@ function PlansTab({ token }: { token: string }) {
     setEditingPlan(p);
     setName(p.name);
     setPrice(String(p.price ?? 0));
-    setPeriod(p.period || "3 Months");
+    const rawPeriod = String(p.period ?? "").trim();
+    const lowerPeriod = rawPeriod.toLowerCase();
+    if (rawPeriod === "-1" || lowerPeriod.includes("unlimited") || lowerPeriod.includes("until")) {
+      setValidityType("unlimited");
+      setValidityCount("1");
+    } else if (/(\d+)\s*day/i.test(rawPeriod)) {
+      const m = rawPeriod.match(/(\d+)\s*day/i);
+      setValidityType("days");
+      setValidityCount(m ? m[1] : "30");
+    } else if (/(\d+)\s*year/i.test(rawPeriod)) {
+      const m = rawPeriod.match(/(\d+)\s*year/i);
+      setValidityType("months");
+      setValidityCount(m ? String(Number(m[1]) * 12) : "12");
+    } else {
+      const m = rawPeriod.match(/(\d+)\s*month/i);
+      setValidityType("months");
+      setValidityCount(m ? m[1] : "3");
+    }
     setCredits(String(p.credits ?? 0));
     setContactQuota(String(p.contact_quota ?? 0));
     setMessageQuota(String(p.message_quota ?? 0));
+    setImageUploadLimit(String(p.image_upload_limit ?? 6));
+    setCardColor((p.color && p.color in PLAN_CARD_THEMES ? p.color : "maroon") as PlanThemeKey);
     setPopular(Boolean(p.popular));
     setIsActive(p.is_active !== false);
     setFeaturesText(Array.isArray(p.features) ? p.features.join("\n") : "");
@@ -1110,15 +988,25 @@ function PlansTab({ token }: { token: string }) {
       .map((f) => f.trim())
       .filter(Boolean);
 
+    const countNum = Math.max(1, Number(validityCount) || 1);
+    const computedPeriod =
+      validityType === "unlimited"
+        ? "Unlimited"
+        : validityType === "days"
+          ? `${countNum} ${countNum === 1 ? "Day" : "Days"}`
+          : `${countNum} ${countNum === 1 ? "Month" : "Months"}`;
+
     const payload = {
       name,
       price: Number(price) || 0,
-      period: period || "3 Months",
+      period: computedPeriod,
+      color: cardColor,
       popular,
       credits: Number(credits) || 0,
       contact_quota: Number(contactQuota) || 0,
       message_quota: Number(messageQuota) || 0,
-      features: features.length > 0 ? features : [`${credits || 0} Credits`],
+      image_upload_limit: Math.min(6, Math.max(0, Number(imageUploadLimit) || 6)),
+      features: features.length > 0 ? features : [`${Number(credits) === -1 ? "Unlimited" : (credits || 0)} Interest Sends`],
       is_active: isActive,
     };
 
@@ -1138,6 +1026,8 @@ function PlansTab({ token }: { token: string }) {
       }
       setEditingPlan(null);
       qc.invalidateQueries({ queryKey: ["admin-plans"] });
+      qc.invalidateQueries({ queryKey: ["public-plans"] });
+      qc.invalidateQueries({ queryKey: ["plans"] });
     } catch (error: any) {
       setErr(error.message || "Failed to save package");
     } finally {
@@ -1218,24 +1108,57 @@ function PlansTab({ token }: { token: string }) {
             </div>
             <div>
               <label className="block font-ui text-xs font-semibold text-[#6E564C]">
-                Period
+                Validity Category & Count
+              </label>
+              <div className="mt-1 flex gap-2">
+                <select
+                  value={validityType}
+                  onChange={(e) =>
+                    setValidityType(e.target.value as "days" | "months" | "unlimited")
+                  }
+                  className="rounded-xl border border-[#DECBB8] bg-white px-2.5 py-2 text-sm"
+                >
+                  <option value="days">Day</option>
+                  <option value="months">Month</option>
+                  <option value="unlimited">Unlimited</option>
+                </select>
+                {validityType !== "unlimited" ? (
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={validityCount}
+                    onChange={(e) => setValidityCount(e.target.value)}
+                    placeholder={validityType === "days" ? "Days" : "Months"}
+                    className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+                  />
+                ) : (
+                  <div className="flex flex-1 items-center rounded-xl border border-[#DECBB8] bg-[#FAF3EA] px-3 py-2 text-xs font-semibold text-[#740018]">
+                    Never Expires
+                  </div>
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="block font-ui text-xs font-semibold text-[#6E564C]">
+                Image Upload Limit <span className="font-normal text-[#846E65]">(Max 6)</span>
               </label>
               <input
-                type="text"
-                required
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                placeholder="e.g. 3 Months"
+                type="number"
+                min={0}
+                max={6}
+                value={imageUploadLimit}
+                onChange={(e) => setImageUploadLimit(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block font-ui text-xs font-semibold text-[#6E564C]">
-                Credits
+                Interest Sends <span className="font-normal text-[#846E65]">(-1 = Unlimited)</span>
               </label>
               <input
                 type="number"
-                min={0}
+                min={-1}
                 value={credits}
                 onChange={(e) => setCredits(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
@@ -1243,11 +1166,11 @@ function PlansTab({ token }: { token: string }) {
             </div>
             <div>
               <label className="block font-ui text-xs font-semibold text-[#6E564C]">
-                Contact Quota
+                Contact Quota <span className="font-normal text-[#846E65]">(-1 = Unlimited)</span>
               </label>
               <input
                 type="number"
-                min={0}
+                min={-1}
                 value={contactQuota}
                 onChange={(e) => setContactQuota(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
@@ -1255,11 +1178,11 @@ function PlansTab({ token }: { token: string }) {
             </div>
             <div>
               <label className="block font-ui text-xs font-semibold text-[#6E564C]">
-                Message Quota
+                Message Quota <span className="font-normal text-[#846E65]">(-1 = Unlimited)</span>
               </label>
               <input
                 type="number"
-                min={0}
+                min={-1}
                 value={messageQuota}
                 onChange={(e) => setMessageQuota(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
@@ -1268,14 +1191,78 @@ function PlansTab({ token }: { token: string }) {
           </div>
 
           <div>
+            <label className="mb-1.5 block font-ui text-xs font-semibold text-[#6E564C]">
+              Prebuilt Card Color
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(Object.entries(PLAN_CARD_THEMES) as [PlanThemeKey, (typeof PLAN_CARD_THEMES)[PlanThemeKey]][]).map(
+                ([key, theme]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCardColor(key)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-ui text-xs font-semibold transition-all ${
+                      cardColor === key
+                        ? "border-[#740018] bg-[#FAF3EA] text-[#4A000E] ring-2 ring-[#F89F4D]"
+                        : "border-[#DECBB8] bg-white text-[#6E564C]"
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/15"
+                      style={{ backgroundColor: theme.swatch }}
+                    />
+                    {theme.label}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+
+          <div>
             <label className="block font-ui text-xs font-semibold text-[#6E564C]">
-              Features (one per line)
+              Prebuilt Features (click to add/remove)
+            </label>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {PREBUILT_PLAN_FEATURES.map((feat) => {
+                const lines = featuresText
+                  .split("\n")
+                  .map((l) => l.trim())
+                  .filter(Boolean);
+                const selected = lines.some(
+                  (l) => l.toLowerCase() === feat.toLowerCase(),
+                );
+                return (
+                  <button
+                    key={feat}
+                    type="button"
+                    onClick={() => {
+                      const next = selected
+                        ? lines.filter((l) => l.toLowerCase() !== feat.toLowerCase())
+                        : [...lines, feat];
+                      setFeaturesText(next.join("\n"));
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-ui text-xs font-semibold transition-colors ${
+                      selected
+                        ? "border-[#740018] bg-[#740018] text-white"
+                        : "border-[#DECBB8] bg-[#FAF3EA] text-[#4A000E] hover:border-[#740018]"
+                    }`}
+                  >
+                    {selected && <Check className="h-3 w-3" />}
+                    {feat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="mt-3 block font-ui text-xs font-semibold text-[#6E564C]">
+              Features (one per line — manual text also supported)
             </label>
             <textarea
-              rows={3}
+              rows={4}
               required
               value={featuresText}
               onChange={(e) => setFeaturesText(e.target.value)}
+              placeholder="Select prebuilt features above or type custom features (one per line)…"
               className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
             />
           </div>
@@ -1322,11 +1309,16 @@ function PlansTab({ token }: { token: string }) {
 
       {/* Package Cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {plans.map((p) => (
+        {plans.map((p) => {
+          const cardTheme =
+            PLAN_CARD_THEMES[
+              (p.color && p.color in PLAN_CARD_THEMES ? p.color : "maroon") as PlanThemeKey
+            ];
+          return (
           <div
             key={p.id}
-            className={`relative flex flex-col justify-between rounded-2xl bg-white p-5 shadow-xs ${
-              p.popular ? "border-2 border-[#F89F4D]" : "border border-[#E5D7C6]"
+            className={`relative flex flex-col justify-between rounded-2xl p-5 shadow-xs ${cardTheme.cardBg} ${
+              p.popular ? "ring-2 ring-[#F89F4D]" : ""
             }`}
           >
             {p.popular && (
@@ -1336,7 +1328,14 @@ function PlansTab({ token }: { token: string }) {
             )}
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="font-heading text-lg font-bold text-[#4A000E]">{p.name}</h3>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-3.5 w-3.5 rounded-full border border-black/15"
+                    style={{ backgroundColor: cardTheme.swatch }}
+                    title={cardTheme.label}
+                  />
+                  <h3 className="font-heading text-lg font-bold text-[#4A000E]">{p.name}</h3>
+                </div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -1363,17 +1362,22 @@ function PlansTab({ token }: { token: string }) {
                 <p className="font-heading text-2xl font-bold text-[#740018]">
                   ₹{Number(p.price).toLocaleString("en-IN")}
                 </p>
-                <span className="text-xs text-[#6E564C]">/ {p.period || "3 Months"}</span>
+                <span className="text-xs text-[#6E564C]">
+                  / {formatPeriodValue(p.period)}
+                </span>
               </div>
               <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-[#4A000E]">
                 <span className="rounded-full bg-[#FAF3EA] px-2.5 py-0.5">
-                  Credits: {p.credits ?? 0}
+                  Photos: {p.image_upload_limit ?? 6}
                 </span>
                 <span className="rounded-full bg-[#FAF3EA] px-2.5 py-0.5">
-                  Contacts: {p.contact_quota ?? 0}
+                  Interests: {formatQuotaValue(p.credits)}
                 </span>
                 <span className="rounded-full bg-[#FAF3EA] px-2.5 py-0.5">
-                  Msgs: {p.message_quota ?? 0}
+                  Contacts: {formatQuotaValue(p.contact_quota)}
+                </span>
+                <span className="rounded-full bg-[#FAF3EA] px-2.5 py-0.5">
+                  Chats: {formatQuotaValue(p.message_quota)}
                 </span>
               </div>
               {Array.isArray(p.features) && p.features.length > 0 && (
@@ -1385,7 +1389,8 @@ function PlansTab({ token }: { token: string }) {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -1426,12 +1431,19 @@ function LeadsTab({ token }: { token: string }) {
   const [lStatus, setLStatus] = useState("New");
   const [lTag, setLTag] = useState("");
   const [lFollowUp, setLFollowUp] = useState("");
+  const [lAssignedTo, setLAssignedTo] = useState<string>("");
   const [noteInputs, setNoteInputs] = useState<Record<number, { tag: string; followUp: string; userId: string }>>({});
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-leads", token],
     queryFn: () => apiRequest<any>("/admin/leads", { token }),
   });
+
+  const { data: staffData } = useQuery({
+    queryKey: ["admin-staff", token],
+    queryFn: () => apiRequest<any>("/admin/staff", { token }),
+  });
+  const staffOptions: any[] = Array.isArray(staffData) ? staffData : (staffData?.data ?? []);
 
   if (isLoading) return <LoadingCards count={3} />;
   if (error) return <ErrorBox message={(error as Error).message} />;
@@ -1457,7 +1469,14 @@ function LeadsTab({ token }: { token: string }) {
     const res = await apiRequest<any>("/admin/leads", {
       method: "POST",
       token,
-      body: { name: lName, phone: lPhone, email: lEmail || null, source: lSource, status: lStatus },
+      body: {
+        name: lName,
+        phone: lPhone,
+        email: lEmail || null,
+        source: lSource,
+        status: lStatus,
+        assigned_to: lAssignedTo ? Number(lAssignedTo) : null,
+      },
     });
     const newId = res?.lead?.id;
     const parts = [];
@@ -1475,6 +1494,7 @@ function LeadsTab({ token }: { token: string }) {
     setLEmail("");
     setLTag("");
     setLFollowUp("");
+    setLAssignedTo("");
     setShowAdd(false);
     qc.invalidateQueries({ queryKey: ["admin-leads"] });
   };
@@ -1576,7 +1596,15 @@ function LeadsTab({ token }: { token: string }) {
             <option value="Converted">Converted</option>
             <option value="Rejected">Rejected</option>
           </select>
-          <div className="flex gap-2">
+          <select value={lAssignedTo} onChange={(e) => setLAssignedTo(e.target.value)} className="rounded-xl border border-[#DECBB8] bg-white px-3 py-2 text-xs">
+            <option value="">Assign to Staff (Optional)</option>
+            {staffOptions.map((s: any) => (
+              <option key={s.id} value={s.id}>
+                Staff: {s.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-2 sm:col-span-2">
             <input type="text" value={lTag} onChange={(e) => setLTag(e.target.value)} placeholder="Tag (e.g. Hot)" className="flex-1 rounded-xl border border-[#DECBB8] px-3 py-2 text-xs" />
             <input type="date" value={lFollowUp} onChange={(e) => setLFollowUp(e.target.value)} className="rounded-xl border border-[#DECBB8] px-2 py-2 text-xs" title="Follow-up date" />
           </div>
@@ -1606,10 +1634,20 @@ function LeadsTab({ token }: { token: string }) {
               return (
                 <tr key={l.id}>
                   <td className="p-3">
-                    <p className="font-semibold text-[#2D090F]">{l.name}</p>
-                    <span className="mt-0.5 inline-block rounded-full bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-semibold text-[#740018]">
-                      {l.source || "Admin"}
+                    <span className="mb-0.5 inline-block rounded bg-[#740018]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#740018]">
+                      {l.display_id}
                     </span>
+                    <p className="font-semibold text-[#2D090F]">{l.name}</p>
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      <span className="inline-block rounded-full bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-semibold text-[#740018]">
+                        {l.source || "Admin"}
+                      </span>
+                      {l.assigned_staff?.name && (
+                        <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Staff: {l.assigned_staff.name}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="p-3 text-[#6E564C]">
                     <p>{l.phone || "—"}</p>

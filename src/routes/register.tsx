@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Calendar,
+  CheckCircle2,
   Eye,
   EyeOff,
   Languages,
+  Loader2,
   Lock,
   Mail,
   MapPin,
@@ -14,7 +16,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { AuthSecondaryActions, AuthShell } from "@/components/layout/AuthShell";
+import { AuthShell } from "@/components/layout/AuthShell";
 import { apiGet, apiRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/register")({
@@ -23,6 +25,8 @@ export const Route = createFileRoute("/register")({
 
 const PROFILE_FOR_OPTIONS = ["Self", "Son", "Daughter", "Brother", "Sister", "Relative", "Friend"];
 const MOTHER_TONGUES = ["Tamil", "Telugu", "Malayalam", "Kannada", "Hindi", "English", "Urdu", "Marathi"];
+
+const isGmailFormat = (val: string) => /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(val.trim());
 
 function Register() {
   const [profileFor, setProfileFor] = useState("Self");
@@ -41,6 +45,56 @@ function Register() {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Gmail auto-check state (checked directly against our DB, no OTP)
+  const [gmailError, setGmailError] = useState<string | null>(null);
+  const [emailChecking, setEmailChecking] = useState(false);
+  const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
+
+  // Auto-check the Gmail against the DB shortly after the user stops typing
+  useEffect(() => {
+    const trimmed = email.trim().toLowerCase();
+    setEmailAvailable(null);
+
+    if (!trimmed) {
+      setGmailError(null);
+      setEmailChecking(false);
+      return;
+    }
+    if (!isGmailFormat(trimmed)) {
+      setGmailError("Only @gmail.com addresses are allowed.");
+      setEmailChecking(false);
+      return;
+    }
+
+    setGmailError(null);
+    setEmailChecking(true);
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiGet<{ available: boolean }>("/auth/check-email", {
+          email: trimmed,
+        });
+        if (cancelled) return;
+        if (!res.available) {
+          setGmailError("This Gmail is already registered. Please login instead.");
+          setEmailAvailable(false);
+        } else {
+          setEmailAvailable(true);
+        }
+      } catch {
+        if (!cancelled) setEmailAvailable(null);
+      } finally {
+        if (!cancelled) setEmailChecking(false);
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [email]);
 
   const { data: religions = [] } = useQuery({
     queryKey: ["reg-religions"],
@@ -68,6 +122,14 @@ function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isGmailFormat(email)) {
+      setError("Only @gmail.com email addresses are allowed.");
+      return;
+    }
+    if (gmailError) {
+      setError(gmailError);
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -75,6 +137,14 @@ function Register() {
     setLoading(true);
     setError(null);
     try {
+      const check = await apiGet<{ available: boolean }>("/auth/check-email", {
+        email: email.trim().toLowerCase(),
+      });
+      if (!check.available) {
+        setError("This Gmail is already registered. Please login instead.");
+        setLoading(false);
+        return;
+      }
       const data = await apiRequest<{ token?: string }>("/auth/register", {
         method: "POST",
         body: {
@@ -140,6 +210,8 @@ function Register() {
             </select>
           </label>
           <select
+            name="gender"
+            autoComplete="sex"
             value={gender}
             onChange={(e) => setGender(e.target.value)}
             aria-label="Gender"
@@ -155,6 +227,8 @@ function Register() {
           <User className="h-4 w-4 shrink-0 text-[#7A5C38]" />
           <input
             type="text"
+            name="name"
+            autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
@@ -169,6 +243,8 @@ function Register() {
             <Calendar className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
             <input
               type="date"
+              name="bday"
+              autoComplete="bday"
               value={dob}
               onChange={(e) => setDob(e.target.value)}
               required
@@ -180,6 +256,8 @@ function Register() {
             <Phone className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
             <input
               type="tel"
+              name="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               required
@@ -189,18 +267,45 @@ function Register() {
           </label>
         </div>
 
-        {/* Email */}
-        <label className="flex items-center gap-2.5 rounded-xl border border-[#DECBB8] bg-white/90 px-3.5 py-2.5 focus-within:border-[#F89F4D]">
-          <Mail className="h-4 w-4 shrink-0 text-[#846E65]" />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="Email Address"
-            className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none sm:text-sm"
-          />
-        </label>
+        {/* Gmail (auto-checked against DB) */}
+        <div className="space-y-2">
+          <label
+            className={`flex items-center gap-2.5 rounded-xl border bg-white/90 px-3.5 py-2.5 focus-within:border-[#F89F4D] ${
+              gmailError
+                ? "border-red-400"
+                : emailAvailable
+                  ? "border-emerald-500 bg-emerald-50/40"
+                  : "border-[#DECBB8]"
+            }`}
+          >
+            <Mail className="h-4 w-4 shrink-0 text-[#846E65]" />
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              placeholder="Gmail Address (example@gmail.com)"
+              className="w-full bg-transparent font-body text-xs text-[#202020] focus:outline-none sm:text-sm"
+            />
+            {emailChecking && (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#846E65]" />
+            )}
+            {!emailChecking && emailAvailable && (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+          </label>
+
+          {gmailError && (
+            <p className="px-1 text-[11px] font-medium text-red-600">{gmailError}</p>
+          )}
+          {!emailChecking && emailAvailable && !gmailError && (
+            <p className="px-1 text-[11px] font-medium text-emerald-700">
+              Gmail is available.
+            </p>
+          )}
+        </div>
 
         {/* Religion, Caste, Mother Tongue */}
         <div className="grid grid-cols-3 gap-1.5">
@@ -256,6 +361,8 @@ function Register() {
         {/* State & City */}
         <div className="grid grid-cols-2 gap-2">
           <select
+            name="address-level1"
+            autoComplete="address-level1"
             value={state}
             onChange={(e) => {
               setState(e.target.value);
@@ -276,6 +383,8 @@ function Register() {
           <label className="flex items-center gap-1.5 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#846E65]" />
             <select
+              name="address-level2"
+              autoComplete="address-level2"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               aria-label="City"
@@ -297,6 +406,8 @@ function Register() {
             <Lock className="h-4 w-4 shrink-0 text-[#846E65]" />
             <input
               type={showPw ? "text" : "password"}
+              name="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -308,6 +419,8 @@ function Register() {
           <label className="flex items-center gap-2 rounded-xl border border-[#DECBB8] bg-white/90 px-3 py-2.5 focus-within:border-[#F89F4D]">
             <input
               type={showPw ? "text" : "password"}
+              name="password_confirmation"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
@@ -346,8 +459,6 @@ function Register() {
           <ArrowRight className="h-4 w-4" />
         </button>
       </form>
-
-      <AuthSecondaryActions otpLabel="Register with OTP" />
 
       <p className="mt-4 text-center font-body text-[12.5px] text-[#3A2B24] sm:text-[13px]">
         Already have an account?{" "}

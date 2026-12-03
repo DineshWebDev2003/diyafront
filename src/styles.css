@@ -17,3 +17,29 @@
   --font-body: "Poppins", system-ui, sans-serif;
   --font-ui: "Montserrat", system-ui, sans-serif;
 }
+
+@keyframes gold-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 22px rgba(248, 159, 77, 0.45), 0 14px 38px rgba(0, 0, 0, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(248, 159, 77, 0.85), 0 14px 44px rgba(116, 0, 24, 0.45);
+  }
+}
+
+@keyframes gold-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.plan-gold-glow {
+  animation: gold-glow-pulse 2.6s ease-in-out infinite;
+}
+
+.plan-gold-shimmer {
+  animation: gold-shimmer 3.2s ease-in-out infinite;
+}

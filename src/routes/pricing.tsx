@@ -1,14 +1,26 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { ArrowRight, Check, Crown, Eye, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
+import { PlanRequestModal, type RequestablePlan } from "@/components/pricing/PlanRequestModal";
 import { apiGet } from "@/lib/api";
+import {
+  formatPeriodValue,
+  formatQuotaValue,
+  isUnlimitedPlan,
+  resolvePlanTheme,
+} from "@/lib/planThemes";
 
 export const Route = createFileRoute("/pricing")({
   component: PricingPage,
 });
 
 function PricingPage() {
+  const navigate = useNavigate();
+  const [selectedPlan, setSelectedPlan] = useState<RequestablePlan | null>(null);
+  const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+
   const { data, isLoading } = useQuery({
     queryKey: ["public-plans"],
     queryFn: () => apiGet<any[] | { data: any[] }>("/plans"),
@@ -56,38 +68,45 @@ function PricingPage() {
               ))
             : plans.map((plan: any, idx: number) => {
                 const popular = Boolean(plan.popular || plan.is_popular || idx === 1);
+                const unlimited = isUnlimitedPlan(plan);
+                const theme = resolvePlanTheme(plan.color, popular, unlimited);
                 const credits = Number(plan.credits ?? 0);
                 const contactQuota = Number(plan.contact_quota ?? 0);
                 const messageQuota = Number(plan.message_quota ?? 0);
+                const periodLabel = formatPeriodValue(plan.period, plan.duration_days);
                 const features: string[] = Array.isArray(plan.features)
                   ? plan.features
                   : [
-                      `${credits} Profile Credits (Interests)`,
-                      `${contactQuota} Contact Views`,
-                      `${messageQuota} Direct Member Chats`,
-                      `Valid for ${plan.period || `${plan.duration_days ?? 90} Days`}`,
+                      `${formatQuotaValue(credits)} Profile Credits (Interests)`,
+                      `${formatQuotaValue(contactQuota)} Contact Views`,
+                      `${formatQuotaValue(messageQuota)} Direct Member Chats`,
+                      `Validity: ${periodLabel}`,
                     ];
 
                 return (
                   <div
                     key={plan.id}
-                    className={`group relative flex w-[84vw] max-w-[330px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-2xl bg-[#FAF3EA] p-3 text-[#202020] shadow-[0_14px_38px_rgba(0,0,0,0.42)] transition-transform duration-300 hover:-translate-y-1 sm:w-[320px] ${
-                      popular ? "ring-2 ring-[#F89F4D]" : ""
+                    className={`group relative flex w-[84vw] max-w-[330px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-2xl p-3 text-[#202020] shadow-[0_14px_38px_rgba(0,0,0,0.42)] transition-transform duration-300 hover:-translate-y-1 sm:w-[320px] ${theme.cardBg} ${
+                      unlimited
+                        ? "plan-gold-glow ring-2 ring-[#F89F4D]"
+                        : popular
+                          ? "ring-2 ring-[#F89F4D]"
+                          : ""
                     }`}
                   >
-                    <div>
-                      {/* Card Header Banner (matches profile card image frame) */}
+                    {(unlimited || theme.key === "gold") && (
                       <div
-                        className={`relative rounded-xl p-5 text-center ${
-                          popular
-                            ? "bg-[linear-gradient(135deg,#740018_0%,#4A000E_60%,#2E0008_100%)] text-[#F6DFC4]"
-                            : "bg-[linear-gradient(135deg,#4A000E_0%,#3B000B_100%)] text-[#F5EBDD]"
-                        }`}
-                      >
-                        {popular && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F89F4D] px-3 py-0.5 font-ui text-[10px] font-bold uppercase text-[#2D090F]">
+                        aria-hidden
+                        className="plan-gold-shimmer pointer-events-none absolute inset-y-0 left-0 z-10 w-1/3 bg-[linear-gradient(90deg,transparent,rgba(255,235,180,0.28),transparent)]"
+                      />
+                    )}
+                    <div>
+                      {/* Card Header Banner (prebuilt theme + gold glow for unlimited) */}
+                      <div className={`relative overflow-hidden rounded-xl p-5 text-center ${theme.headerBg}`}>
+                        {(unlimited || popular) && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F89F4D] px-3 py-0.5 font-ui text-[10px] font-bold uppercase text-[#2D090F] shadow-sm">
                             <Sparkles className="h-2.5 w-2.5" />
-                            Best Value
+                            {unlimited ? "Unlimited" : "Best Value"}
                           </span>
                         )}
                         <h2 className="mt-2 font-heading text-xl font-bold text-[#F6DFC4]">
@@ -96,8 +115,8 @@ function PricingPage() {
                         <p className="mt-1 font-heading text-3xl font-bold text-[#F89F4D]">
                           ₹{Number(plan.price).toLocaleString("en-IN")}
                         </p>
-                        <p className="mt-0.5 font-ui text-[11px] text-[#F5EBDD]/75">
-                          {plan.period || `${plan.duration_days ?? 90} Days Validity`}
+                        <p className="mt-0.5 font-ui text-[11px] text-[#F5EBDD]/80">
+                          {periodLabel}
                         </p>
                       </div>
 
@@ -106,16 +125,16 @@ function PricingPage() {
                         <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
                           <Heart className="mx-auto h-3.5 w-3.5 text-[#740018]" />
                           <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
-                            {credits}
+                            {formatQuotaValue(credits)}
                           </p>
                           <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
-                            Credits
+                            Interests
                           </p>
                         </div>
                         <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
                           <Eye className="mx-auto h-3.5 w-3.5 text-[#740018]" />
                           <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
-                            {contactQuota}
+                            {formatQuotaValue(contactQuota)}
                           </p>
                           <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
                             Contacts
@@ -124,7 +143,7 @@ function PricingPage() {
                         <div className="rounded-xl border border-[#E5D7C6] bg-white px-2 py-2">
                           <MessageCircle className="mx-auto h-3.5 w-3.5 text-[#740018]" />
                           <p className="mt-1 font-heading text-sm font-bold text-[#4A000E]">
-                            {messageQuota}
+                            {formatQuotaValue(messageQuota)}
                           </p>
                           <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
                             Chats
@@ -142,22 +161,33 @@ function PricingPage() {
                       </ul>
                     </div>
 
-                    <Link
-                      to="/register"
-                      className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-colors ${
-                        popular
-                          ? "bg-[#740018] text-white hover:bg-[#5C0013]"
-                          : "border border-[#D4A36A] bg-white text-[#4A000E] hover:bg-[#F89F4D] hover:text-[#2D090F]"
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!token) {
+                          navigate({ to: "/login" });
+                          return;
+                        }
+                        setSelectedPlan(plan);
+                      }}
+                      className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-colors ${theme.buttonBg}`}
                     >
-                      Get Started
+                      Request Plan
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+                    </button>
                   </div>
                 );
               })}
         </div>
       </div>
+
+      {token && (
+        <PlanRequestModal
+          plan={selectedPlan}
+          token={token}
+          onClose={() => setSelectedPlan(null)}
+        />
+      )}
     </div>
   );
 }

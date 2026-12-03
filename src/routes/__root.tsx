@@ -9,6 +9,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { API_BASE } from "@/lib/api";
+import { CookieConsent } from "@/components/layout/CookieConsent";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -53,6 +54,7 @@ function RootComponent() {
     <>
       <HeadContent />
       <Outlet />
+      <CookieConsent />
     </>
   );
 }

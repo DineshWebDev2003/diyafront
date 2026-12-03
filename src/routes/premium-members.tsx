@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Crown } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -9,6 +9,7 @@ export const Route = createFileRoute("/premium-members")({
 });
 
 function PremiumMembersPage() {
+  const navigate = useNavigate();
   const { data, isLoading } = useQuery({
     queryKey: ["members-premium"],
     queryFn: () => apiGet<{ data?: any[] } | any[]>("/members/premium"),
@@ -38,13 +39,24 @@ function PremiumMembersPage() {
             : members.map((m: any) => (
                 <div
                   key={m.userId || m.id}
-                  className="flex flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 text-[#2D090F] shadow-lg"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() =>
+                    navigate({ to: "/profiles/$id", params: { id: String(m.userId || m.id) } })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      navigate({ to: "/profiles/$id", params: { id: String(m.userId || m.id) } });
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 text-[#2D090F] shadow-lg transition-transform duration-300 hover:-translate-y-1"
                 >
                   <div className="relative aspect-[4/4.2] overflow-hidden rounded-xl bg-[#EFE2CF]">
                     <img
                       src={resolveMedia(m.photo) || (m.gender === "male" ? "/avatar-male.png" : "/avatar-female.png")}
                       alt={m.name}
-                      className="h-full w-full object-cover object-top"
+                      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                     />
                     <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#FAF3EA]/90 px-2.5 py-0.5 text-[10px] font-semibold text-[#4A000E]">
                       <Check className="h-2.5 w-2.5 text-[#A47133]" />
@@ -58,13 +70,6 @@ function PremiumMembersPage() {
                     <p className="mt-0.5 truncate text-xs text-[#6E564C]">
                       {[m.profession || m.education, m.city].filter(Boolean).join(", ")}
                     </p>
-                    <Link
-                      to="/profiles/$id"
-                      params={{ id: String(m.userId || m.id) }}
-                      className="mt-3 block rounded-full border border-[#D4A36A] py-1.5 font-ui text-xs font-semibold text-[#5C2D16] hover:bg-[#E5A952]"
-                    >
-                      View Profile
-                    </Link>
                   </div>
                 </div>
               ))}

@@ -24,6 +24,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as DmVault9x7kRouteImport } from './routes/dm-vault-9x7k'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
@@ -110,6 +111,11 @@ const FaqRoute = FaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DmVault9x7kRoute = DmVault9x7kRouteImport.update({
+  id: '/dm-vault-9x7k',
+  path: '/dm-vault-9x7k',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dm-vault-9x7k': typeof DmVault9x7kRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dm-vault-9x7k': typeof DmVault9x7kRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/complete-profile': typeof CompleteProfileRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dm-vault-9x7k': typeof DmVault9x7kRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/complete-profile'
     | '/contact'
     | '/dashboard'
+    | '/dm-vault-9x7k'
     | '/faq'
     | '/forgot-password'
     | '/help'
@@ -281,6 +291,7 @@ export interface FileRouteTypes {
     | '/complete-profile'
     | '/contact'
     | '/dashboard'
+    | '/dm-vault-9x7k'
     | '/faq'
     | '/forgot-password'
     | '/help'
@@ -308,6 +319,7 @@ export interface FileRouteTypes {
     | '/complete-profile'
     | '/contact'
     | '/dashboard'
+    | '/dm-vault-9x7k'
     | '/faq'
     | '/forgot-password'
     | '/help'
@@ -336,6 +348,7 @@ export interface RootRouteChildren {
   CompleteProfileRoute: typeof CompleteProfileRoute
   ContactRoute: typeof ContactRoute
   DashboardRoute: typeof DashboardRoute
+  DmVault9x7kRoute: typeof DmVault9x7kRoute
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dm-vault-9x7k': {
+      id: '/dm-vault-9x7k'
+      path: '/dm-vault-9x7k'
+      fullPath: '/dm-vault-9x7k'
+      preLoaderRoute: typeof DmVault9x7kRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -544,6 +564,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompleteProfileRoute: CompleteProfileRoute,
   ContactRoute: ContactRoute,
   DashboardRoute: DashboardRoute,
+  DmVault9x7kRoute: DmVault9x7kRoute,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,

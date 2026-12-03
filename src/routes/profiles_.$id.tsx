@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
   Bell,
@@ -17,6 +17,7 @@ import {
   Heart,
   Lock,
   MapPin,
+  Maximize2,
   MessageCircle,
   MoreVertical,
   Music,
@@ -24,6 +25,7 @@ import {
   ShieldCheck,
   Star,
   User,
+  X,
 } from "lucide-react";
 import { LogoMark } from "@/components/layout/Navbar";
 import { apiGet, apiRequest, resolveMedia } from "@/lib/api";
@@ -84,6 +86,8 @@ function ProfileDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [photoIdx, setPhotoIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [savedLocal, setSavedLocal] = useState<boolean | null>(null);
   const [interestedLocal, setInterestedLocal] = useState<boolean | null>(null);
@@ -120,6 +124,36 @@ function ProfileDetailPage() {
     : [];
   const displayPhotos = photos.length > 0 ? photos : [fallbackAvatar];
   const currentPhoto = displayPhotos[photoIdx % displayPhotos.length];
+
+  const prevPhoto = () =>
+    setPhotoIdx((idx) => (idx - 1 + displayPhotos.length) % displayPhotos.length);
+  const nextPhoto = () =>
+    setPhotoIdx((idx) => (idx + 1) % displayPhotos.length);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || displayPhotos.length <= 1) return;
+    const diff = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(diff) > 40) {
+      if (diff > 0) prevPhoto();
+      else nextPhoto();
+    }
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+      else if (e.key === "ArrowLeft" && displayPhotos.length > 1) prevPhoto();
+      else if (e.key === "ArrowRight" && displayPhotos.length > 1) nextPhoto();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxOpen, displayPhotos.length]);
 
   const isSaved = savedLocal ?? member?.isSaved ?? false;
   const isInterested = interestedLocal ?? member?.interestSent ?? false;
@@ -240,14 +274,33 @@ function ProfileDetailPage() {
           <div className="mx-auto max-w-[1440px] lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-10 lg:pt-6">
             {/* LEFT COLUMN on desktop (Photo + Summary + About Me) */}
             <div className="lg:col-span-5">
-              {/* Hero Photo Carousel */}
+              {/* Hero Photo Carousel (swipeable + click for full-screen slider) */}
               <div className="px-3 sm:px-5 lg:px-0">
-                <div className="relative aspect-[4/3.6] overflow-hidden rounded-2xl bg-[#4A000E] shadow-md">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setLightboxOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setLightboxOpen(true);
+                    }
+                  }}
+                  onTouchStart={handleTouchStart}
+                  onTouchEnd={handleTouchEnd}
+                  aria-label="Open full-screen photo slider"
+                  className="group relative aspect-[4/3.6] cursor-zoom-in overflow-hidden rounded-2xl bg-[#4A000E] shadow-md select-none"
+                >
                   <img
                     src={currentPhoto}
                     alt={member.name}
-                    className="h-full w-full object-cover object-top"
+                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
                   />
+
+                  {/* Expand icon */}
+                  <span className="absolute left-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white opacity-85 backdrop-blur-xs transition-opacity group-hover:opacity-100">
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  </span>
 
                   {/* Photo counter */}
                   <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2.5 py-0.5 font-ui text-[11px] font-medium text-white backdrop-blur-xs">
@@ -259,11 +312,10 @@ function ProfileDetailPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() =>
-                          setPhotoIdx(
-                            (idx) => (idx - 1 + displayPhotos.length) % displayPhotos.length
-                          )
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          prevPhoto();
+                        }}
                         aria-label="Previous photo"
                         className="absolute left-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-black/65"
                       >
@@ -271,14 +323,35 @@ function ProfileDetailPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setPhotoIdx((idx) => (idx + 1) % displayPhotos.length)
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          nextPhoto();
+                        }}
                         aria-label="Next photo"
                         className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-colors hover:bg-black/65"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
+
+                      {/* Slide dots */}
+                      <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/45 px-2 py-1 backdrop-blur-xs">
+                        {displayPhotos.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPhotoIdx(idx);
+                            }}
+                            aria-label={`View photo ${idx + 1}`}
+                            className={`h-1.5 rounded-full transition-all ${
+                              idx === photoIdx % displayPhotos.length
+                                ? "w-4 bg-[#F89F4D]"
+                                : "w-1.5 bg-white/60 hover:bg-white"
+                            }`}
+                          />
+                        ))}
+                      </div>
                     </>
                   )}
 
@@ -463,7 +536,7 @@ function ProfileDetailPage() {
                     <DetailRow label="Blood Group" value={member.blood_group} />
                   )}
                   {member.skinColour && (
-                    <DetailRow label="Complexion" value={member.skinColour} />
+                    <DetailRow label="Skin Colour" value={member.skinColour} />
                   )}
                 </div>
               </div>
@@ -625,6 +698,82 @@ function ProfileDetailPage() {
               </Link>
             </div>
           </div>
+        </div>
+      )}
+      {lightboxOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 p-4 backdrop-blur-xs"
+          onClick={() => setLightboxOpen(false)}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="flex w-full max-w-5xl items-center justify-between pb-3 text-white">
+            <span className="rounded-full bg-white/15 px-3 py-1 font-ui text-xs font-semibold">
+              {(photoIdx % displayPhotos.length) + 1} / {displayPhotos.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Close full-screen slider"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div
+            className="relative flex max-h-[82vh] w-full max-w-5xl flex-1 items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={currentPhoto}
+              alt={member?.name || "Profile photo"}
+              className="max-h-[82vh] max-w-full rounded-xl object-contain select-none"
+            />
+
+            {displayPhotos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevPhoto}
+                  aria-label="Previous photo"
+                  className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/85 sm:left-4"
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextPhoto}
+                  aria-label="Next photo"
+                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/85 sm:right-4"
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {displayPhotos.length > 1 && (
+            <div
+              className="mt-3 flex items-center gap-2 overflow-x-auto pb-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {displayPhotos.map((src, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPhotoIdx(idx)}
+                  className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                    idx === photoIdx % displayPhotos.length
+                      ? "border-[#F89F4D] opacity-100"
+                      : "border-transparent opacity-55 hover:opacity-90"
+                  }`}
+                >
+                  <img src={src} alt="" className="h-full w-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

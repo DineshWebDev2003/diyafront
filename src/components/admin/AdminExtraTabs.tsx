@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest, apiUpload } from "@/lib/api";
+import { ChangePasswordCard } from "@/components/account/ChangePasswordCard";
 
 /* ─────────────────────────── CMS TAB ─────────────────────────── */
 
@@ -194,17 +195,21 @@ export function CmsTab({ token }: { token: string }) {
 export function ReferenceDataTab({ token }: { token: string }) {
   const qc = useQueryClient();
   const [kind, setKind] = useState<
-    "religions" | "castes" | "map-castes" | "states" | "cities" | "blood-groups"
+    "religions" | "castes" | "map-castes" | "states" | "cities" | "map-cities" | "blood-groups"
   >("religions");
   const [name, setName] = useState("");
   const [religionId, setReligionId] = useState<string>("");
+  const [stateId, setStateId] = useState<string>("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editReligionId, setEditReligionId] = useState<string>("");
+  const [editStateId, setEditStateId] = useState<string>("");
 
-  // For Map Castes tab
+  // For Map Castes / Map Cities tabs
   const [mapReligionId, setMapReligionId] = useState<string>("");
   const [selectedCasteIds, setSelectedCasteIds] = useState<number[] | null>(null);
+  const [mapStateId, setMapStateId] = useState<string>("");
+  const [selectedCityIds, setSelectedCityIds] = useState<number[] | null>(null);
   const [savingMap, setSavingMap] = useState(false);
   const [mapMsg, setMapMsg] = useState<string | null>(null);
 
@@ -215,7 +220,10 @@ export function ReferenceDataTab({ token }: { token: string }) {
 
   const religions: any[] = data?.religions ?? [];
   const castes: any[] = data?.castes ?? [];
+  const states: any[] = data?.states ?? [];
+  const cities: any[] = data?.cities ?? [];
   const activeReligionId = mapReligionId || (religions[0]?.id ? String(religions[0].id) : "");
+  const activeStateId = mapStateId || (states[0]?.id ? String(states[0].id) : "");
 
   const items: any[] =
     kind === "religions"
@@ -223,9 +231,9 @@ export function ReferenceDataTab({ token }: { token: string }) {
       : kind === "castes"
       ? castes
       : kind === "states"
-      ? data?.states ?? []
+      ? states
       : kind === "cities"
-      ? data?.cities ?? []
+      ? cities
       : data?.blood_groups ?? data?.bloodGroups ?? [];
 
   const mappedIdsForReligion = castes
@@ -233,11 +241,18 @@ export function ReferenceDataTab({ token }: { token: string }) {
     .map((c) => c.id);
   const currentCheckedIds = selectedCasteIds ?? mappedIdsForReligion;
 
+  const mappedIdsForState = cities
+    .filter((c) => String(c.state_id) === activeStateId)
+    .map((c) => c.id);
+  const currentCheckedCityIds = selectedCityIds ?? mappedIdsForState;
+
   const addRef = async (e: React.FormEvent) => {
     e.preventDefault();
     const body: Record<string, any> = { name };
     if (kind === "castes") {
       body.religion_id = Number(religionId || religions[0]?.id);
+    } else if (kind === "cities") {
+      body.state_id = Number(stateId || states[0]?.id);
     }
     await apiRequest(`/admin/reference/${kind}`, { method: "POST", token, body });
     setName("");
@@ -248,8 +263,11 @@ export function ReferenceDataTab({ token }: { token: string }) {
     const body: Record<string, any> = { name: editName };
     if (kind === "castes" || kind === "map-castes") {
       body.religion_id = Number(editReligionId || item.religion_id || religions[0]?.id);
+    } else if (kind === "cities" || kind === "map-cities") {
+      body.state_id = Number(editStateId || item.state_id || states[0]?.id);
     }
-    const targetKind = kind === "map-castes" ? "castes" : kind;
+    const targetKind =
+      kind === "map-castes" ? "castes" : kind === "map-cities" ? "cities" : kind;
     await apiRequest(`/admin/reference/${targetKind}/${item.id}`, {
       method: "PUT",
       token,
@@ -283,6 +301,30 @@ export function ReferenceDataTab({ token }: { token: string }) {
     }
   };
 
+  const saveCityMapping = async () => {
+    if (!activeStateId) return;
+    setSavingMap(true);
+    setMapMsg(null);
+    try {
+      const targetStateId = Number(activeStateId);
+      const toAssign = cities.filter(
+        (c) => currentCheckedCityIds.includes(c.id) && Number(c.state_id) !== targetStateId
+      );
+      for (const c of toAssign) {
+        await apiRequest(`/admin/reference/cities/${c.id}`, {
+          method: "PUT",
+          token,
+          body: { name: c.name, state_id: targetStateId },
+        });
+      }
+      setSelectedCityIds(null);
+      setMapMsg(`Saved ${currentCheckedCityIds.length} city(s) mapped to selected state.`);
+      qc.invalidateQueries({ queryKey: ["admin-ref"] });
+    } finally {
+      setSavingMap(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -293,6 +335,7 @@ export function ReferenceDataTab({ token }: { token: string }) {
             { k: "map-castes", label: "Map Castes" },
             { k: "states", label: "States" },
             { k: "cities", label: "Cities" },
+            { k: "map-cities", label: "Map Cities" },
             { k: "blood-groups", label: "Blood Groups" },
           ] as const
         ).map((t) => (
@@ -303,6 +346,7 @@ export function ReferenceDataTab({ token }: { token: string }) {
               setKind(t.k);
               setEditingId(null);
               setSelectedCasteIds(null);
+              setSelectedCityIds(null);
               setMapMsg(null);
             }}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-ui text-xs font-semibold ${
@@ -311,7 +355,7 @@ export function ReferenceDataTab({ token }: { token: string }) {
                 : "border border-[#DECBB8] bg-white text-[#4A000E]"
             }`}
           >
-            {t.k === "map-castes" && <Link2 className="h-3.5 w-3.5" />}
+            {(t.k === "map-castes" || t.k === "map-cities") && <Link2 className="h-3.5 w-3.5" />}
             {t.label}
           </button>
         ))}
@@ -431,6 +475,120 @@ export function ReferenceDataTab({ token }: { token: string }) {
             })}
           </div>
         </div>
+      ) : kind === "map-cities" ? (
+        <div className="space-y-4 rounded-2xl border border-[#E5D7C6] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <label className="font-ui text-xs font-semibold text-[#4A000E]">
+                Select State:
+              </label>
+              <select
+                value={activeStateId}
+                onChange={(e) => {
+                  setMapStateId(e.target.value);
+                  setSelectedCityIds(null);
+                  setMapMsg(null);
+                }}
+                className="rounded-xl border border-[#DECBB8] bg-[#FAF3EA] px-3.5 py-2 font-ui text-xs font-semibold text-[#2D090F]"
+              >
+                {states.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              disabled={savingMap}
+              onClick={saveCityMapping}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#740018] px-5 py-2 font-ui text-xs font-semibold text-white hover:bg-[#5C0013] disabled:opacity-60"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {savingMap ? "Saving…" : "Save Mapping"}
+            </button>
+          </div>
+
+          {mapMsg && (
+            <p className="rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">
+              {mapMsg}
+            </p>
+          )}
+
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {cities.map((c: any) => {
+              const checked = currentCheckedCityIds.includes(c.id);
+              const isEditing = editingId === c.id;
+              return (
+                <div
+                  key={c.id}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                    checked
+                      ? "border-[#F89F4D] bg-[#FAF3EA]"
+                      : "border-[#E5D7C6] bg-white"
+                  }`}
+                >
+                  {isEditing ? (
+                    <div className="flex flex-1 items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="w-full rounded-lg border border-[#DECBB8] px-2 py-1 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveEdit(c)}
+                        className="rounded-lg bg-[#740018] p-1 text-white"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="rounded-lg p-1 text-[#6E564C]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <label className="flex flex-1 cursor-pointer items-center gap-2.5 text-xs font-medium text-[#2D090F]">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const base = currentCheckedCityIds;
+                            setSelectedCityIds(
+                              e.target.checked
+                                ? [...base, c.id]
+                                : base.filter((id) => id !== c.id)
+                            );
+                          }}
+                          className="h-4 w-4 accent-[#740018]"
+                        />
+                        <span>{c.name}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(c.id);
+                          setEditName(c.name);
+                          setEditStateId(String(c.state_id ?? activeStateId));
+                        }}
+                        className="rounded-lg p-1 text-[#740018] hover:bg-white"
+                        title="Edit city"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <>
           <form onSubmit={addRef} className="flex flex-wrap gap-2 rounded-2xl border border-[#E5D7C6] bg-white p-4">
@@ -444,6 +602,19 @@ export function ReferenceDataTab({ token }: { token: string }) {
                 {religions.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {kind === "cities" && (
+              <select
+                value={stateId || (states[0]?.id ? String(states[0].id) : "")}
+                onChange={(e) => setStateId(e.target.value)}
+                className="rounded-xl border border-[#DECBB8] px-3 py-2 text-xs font-medium"
+              >
+                {states.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
                   </option>
                 ))}
               </select>
@@ -493,6 +664,19 @@ export function ReferenceDataTab({ token }: { token: string }) {
                           ))}
                         </select>
                       )}
+                      {kind === "cities" && (
+                        <select
+                          value={editStateId}
+                          onChange={(e) => setEditStateId(e.target.value)}
+                          className="rounded-lg border border-[#DECBB8] px-2 py-1 text-xs"
+                        >
+                          {states.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button
                         type="button"
                         onClick={() => saveEdit(item)}
@@ -517,6 +701,9 @@ export function ReferenceDataTab({ token }: { token: string }) {
                         {kind === "castes" && item.religion?.name && (
                           <span className="text-[10px] text-[#846E65]">{item.religion.name}</span>
                         )}
+                        {kind === "cities" && item.state?.name && (
+                          <span className="text-[10px] text-[#846E65]">{item.state.name}</span>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
@@ -525,6 +712,7 @@ export function ReferenceDataTab({ token }: { token: string }) {
                             setEditingId(item.id);
                             setEditName(item.name);
                             setEditReligionId(String(item.religion_id ?? religions[0]?.id ?? ""));
+                            setEditStateId(String(item.state_id ?? states[0]?.id ?? ""));
                           }}
                           className="rounded-lg p-1 text-[#740018] hover:bg-[#FAF3EA]"
                           title="Edit"
@@ -601,6 +789,22 @@ export function StaffAndRolesTab({ token }: { token: string }) {
   const [perfTo, setPerfTo] = useState(todayIso);
   const [leadTopic, setLeadTopic] = useState<Record<number, string>>({});
   const [leadConvertedId, setLeadConvertedId] = useState<Record<number, string>>({});
+  const [trackStaffId, setTrackStaffId] = useState<string>("");
+  const [trackDate, setTrackDate] = useState<string>("");
+
+  const { data: trackingData } = useQuery({
+    queryKey: ["admin-staff-tracking", token, trackStaffId, trackDate],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (trackStaffId) params.set("staff_id", trackStaffId);
+      if (trackDate) params.set("date", trackDate);
+      const qs = params.toString();
+      return apiRequest<{ staff?: any[]; days?: any[] }>(
+        `/admin/staff-tracking${qs ? `?${qs}` : ""}`,
+        { token },
+      );
+    },
+  });
 
   const { data: perfData, isLoading: loadingPerf } = useQuery({
     queryKey: ["staff-perf", token, selectedPerfStaffId, perfFrom, perfTo],
@@ -1257,6 +1461,92 @@ export function StaffAndRolesTab({ token }: { token: string }) {
           )}
         </div>
       )}
+
+      {/* Day-Wise Staff Follow-Up & Remark Tracking */}
+      <div className="space-y-4 rounded-2xl border border-[#E5D7C6] bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-heading text-lg font-bold text-[#4A000E]">
+              Day-Wise Staff Follow-Up & Remarks
+            </h3>
+            <p className="text-xs text-[#6E564C]">
+              Track every staff member&apos;s daily calls, remarks, and lead/request updates.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={trackStaffId}
+              onChange={(e) => setTrackStaffId(e.target.value)}
+              className="rounded-xl border border-[#DECBB8] bg-white px-3 py-1.5 text-xs"
+            >
+              <option value="">All Staff</option>
+              {staffList.map((s: any) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={trackDate}
+              onChange={(e) => setTrackDate(e.target.value)}
+              className="rounded-xl border border-[#DECBB8] px-3 py-1.5 text-xs"
+            />
+            {trackDate && (
+              <button
+                type="button"
+                onClick={() => setTrackDate("")}
+                className="rounded-xl border border-[#DECBB8] px-2.5 py-1.5 text-xs text-[#6E564C]"
+              >
+                All Dates
+              </button>
+            )}
+          </div>
+        </div>
+
+        {(trackingData?.days ?? []).length === 0 ? (
+          <p className="text-xs text-[#846E65]">No staff follow-up remarks found for this filter.</p>
+        ) : (
+          <div className="space-y-3">
+            {(trackingData?.days ?? []).map((day: any) => (
+              <div key={day.date} className="rounded-xl border border-[#EAD8C7] bg-[#FDF9F4] p-3.5">
+                <div className="mb-2 flex items-center justify-between border-b border-[#EAD8C7] pb-1.5">
+                  <span className="font-heading text-sm font-bold text-[#4A000E]">{day.date}</span>
+                  <span className="rounded-full bg-[#740018]/10 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#740018]">
+                    {day.count} update(s)
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {(day.items ?? []).map((item: any) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[#EAD8C7] bg-white px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-[#740018]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#740018]">
+                            REQ: {item.request_id}
+                          </span>
+                          <span className="font-semibold text-[#2D090F]">{item.lead_name}</span>
+                          <span className="text-[11px] text-[#846E65]">{item.lead_phone}</span>
+                          <span className="rounded-full bg-[#FAF3EA] px-2 py-0.5 text-[10px] font-semibold text-[#740018]">
+                            {item.lead_status}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[#4C2A24]">{item.remark}</p>
+                      </div>
+                      <div className="text-right text-[10px] text-[#846E65]">
+                        <p className="font-semibold text-[#4A000E]">{item.staff_name}</p>
+                        <p>{item.time}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1913,6 +2203,10 @@ export function EnquiryAndTrafficTab({ token }: { token: string }) {
 export function AdminSettingsTab({ token }: { token: string }) {
   const [siteName, setSiteName] = useState("");
   const [maintenance, setMaintenance] = useState(false);
+  const [mailUser, setMailUser] = useState("");
+  const [mailPass, setMailPass] = useState("");
+  const [mailFromName, setMailFromName] = useState("");
+  const [mailNotifyTo, setMailNotifyTo] = useState("");
   const [saved, setSaved] = useState(false);
 
   const { data } = useQuery({
@@ -1922,48 +2216,106 @@ export function AdminSettingsTab({ token }: { token: string }) {
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    const settings: Record<string, any> = {
+      site_name: siteName || data?.site_name || "Diya Matrimony",
+      maintenance_mode: maintenance,
+    };
+    if (mailUser.trim()) settings.mail_username = mailUser.trim();
+    if (mailPass.trim()) settings.mail_password = mailPass.trim();
+    if (mailFromName.trim()) settings.mail_from_name = mailFromName.trim();
+    if (mailNotifyTo.trim()) settings.mail_notify_to = mailNotifyTo.trim();
+
     await apiRequest("/admin/settings", {
       method: "POST",
       token,
-      body: {
-        site_name: siteName || data?.site_name || "Diya Matrimony",
-        maintenance_mode: maintenance,
-      },
+      body: { settings },
     });
     setSaved(true);
   };
 
   return (
-    <form onSubmit={saveSettings} className="max-w-lg space-y-4 rounded-2xl border border-[#E5D7C6] bg-white p-6">
-      <h3 className="flex items-center gap-2 font-heading text-lg font-bold text-[#4A000E]">
-        <Settings className="h-4 w-4 text-[#740018]" />
-        Site & Maintenance Settings
-      </h3>
-      {saved && <p className="text-xs font-semibold text-green-700">Settings saved!</p>}
-      <div>
-        <label className="block font-ui text-xs font-semibold text-[#6E564C]">Site Name</label>
-        <input
-          type="text"
-          defaultValue={data?.site_name ?? "Diya Matrimony"}
-          onChange={(e) => setSiteName(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
-        />
-      </div>
-      <label className="flex items-center gap-2 text-xs font-medium text-[#2D090F]">
-        <input
-          type="checkbox"
-          defaultChecked={Boolean(data?.maintenance_mode)}
-          onChange={(e) => setMaintenance(e.target.checked)}
-          className="accent-[#740018]"
-        />
-        Enable Maintenance Mode
-      </label>
-      <button
-        type="submit"
-        className="rounded-full bg-[#740018] px-6 py-2 font-ui text-xs font-semibold text-white"
-      >
-        Save Settings
-      </button>
-    </form>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <form onSubmit={saveSettings} className="max-w-lg space-y-4 rounded-2xl border border-[#E5D7C6] bg-white p-6">
+        <h3 className="flex items-center gap-2 font-heading text-lg font-bold text-[#4A000E]">
+          <Settings className="h-4 w-4 text-[#740018]" />
+          Site & Mail SMTP Settings
+        </h3>
+        {saved && <p className="text-xs font-semibold text-green-700">Settings saved!</p>}
+        <div>
+          <label className="block font-ui text-xs font-semibold text-[#6E564C]">Site Name</label>
+          <input
+            type="text"
+            defaultValue={data?.site_name ?? "Diya Matrimony"}
+            onChange={(e) => setSiteName(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="border-t border-[#EAD8C7] pt-3">
+          <p className="font-ui text-xs font-bold text-[#4A000E]">
+            Plan Request Email (Gmail SMTP)
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#846E65]">
+            Used to send plan activation request emails to your team.
+          </p>
+          <div className="mt-2.5 space-y-2.5">
+            <input
+              type="email"
+              autoComplete="off"
+              defaultValue={data?.mail_username ?? ""}
+              onChange={(e) => setMailUser(e.target.value)}
+              placeholder="SMTP From Email (leave blank to use .env noreply)"
+              className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+            />
+            <input
+              type="password"
+              autoComplete="new-password"
+              onChange={(e) => setMailPass(e.target.value)}
+              placeholder={data?.mail_password_masked ? "•••••••• (leave blank to keep)" : "SMTP Password (optional)"}
+              className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              defaultValue={data?.mail_from_name ?? "Diya Matrimony"}
+              onChange={(e) => setMailFromName(e.target.value)}
+              placeholder="Sender Name (e.g. Diya Matrimony)"
+              className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+            />
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#4C2A24]">
+                Notification Receiver Email (Plan Requests)
+              </label>
+              <input
+                type="email"
+                defaultValue={data?.mail_notify_to ?? ""}
+                onChange={(e) => setMailNotifyTo(e.target.value)}
+                placeholder="Admin Gmail to receive plan requests"
+                className="w-full rounded-xl border border-[#DECBB8] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-xs font-medium text-[#2D090F]">
+          <input
+            type="checkbox"
+            defaultChecked={Boolean(data?.maintenance_mode)}
+            onChange={(e) => setMaintenance(e.target.checked)}
+            className="accent-[#740018]"
+          />
+          Enable Maintenance Mode
+        </label>
+        <button
+          type="submit"
+          className="rounded-full bg-[#740018] px-6 py-2 font-ui text-xs font-semibold text-white"
+        >
+          Save Settings
+        </button>
+      </form>
+
+      <ChangePasswordCard
+        token={token}
+        title="My Account Password"
+        subtitle="Change your own admin, manager, or staff login password securely."
+      />
+    </div>
   );
 }

@@ -8,45 +8,66 @@ export const Route = createFileRoute("/login")({
   component: Login,
 });
 
+type AuthResponse = { token: string; user?: { role?: string } };
+
+function redirectAfterLogin(data: AuthResponse) {
+  if (!data.token) {
+    window.location.href = "/dashboard";
+    return;
+  }
+  localStorage.setItem("auth_token", data.token);
+  const role = data.user?.role;
+  if (role && ["admin", "manager"].includes(role)) {
+    localStorage.setItem("admin_token", data.token);
+    window.location.href = "/admin";
+    return;
+  }
+  if (role === "staff") {
+    localStorage.setItem("admin_token", data.token);
+    window.location.href = "/staff";
+    return;
+  }
+  window.location.href = "/dashboard";
+}
+
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<{
-        token: string;
-        user: { role?: string };
-      }>("/auth/login", {
+      const data = await apiRequest<AuthResponse>("/auth/login", {
         method: "POST",
         body: { login: email, password },
       });
-      if (data.token) {
-        localStorage.setItem("auth_token", data.token);
-        if (data.user?.role && ["admin", "manager"].includes(data.user.role)) {
-          localStorage.setItem("admin_token", data.token);
-          window.location.href = "/admin";
-          return;
-        }
-        if (data.user?.role === "staff") {
-          localStorage.setItem("admin_token", data.token);
-          window.location.href = "/staff";
-          return;
-        }
-        window.location.href = "/dashboard";
-        return;
-      }
-      window.location.href = "/dashboard";
-    } catch (err: any) {
-      setError(err.message);
+      redirectAfterLogin(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleCredential = async (credential: string) => {
+    setGoogleLoading(true);
+    setError(null);
+    try {
+      const data = await apiRequest<AuthResponse>("/auth/google", {
+        method: "POST",
+        body: { credential },
+      });
+      redirectAfterLogin(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -71,6 +92,8 @@ function Login() {
           <User className="h-4 w-4 shrink-0 text-[#7A5C38] lg:text-[#846E65]" />
           <input
             type="text"
+            name="login"
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -84,6 +107,8 @@ function Login() {
           <Lock className="h-4 w-4 shrink-0 text-[#846E65]" />
           <input
             type={showPw ? "text" : "password"}
+            name="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -110,7 +135,7 @@ function Login() {
             Remember Me
           </label>
           <Link
-            to="/login"
+            to="/forgot-password"
             className="font-ui text-[12.5px] font-medium text-[#5E4B43] hover:text-[#740018] sm:text-[13px] lg:text-[#740018] lg:hover:text-[#F89F4D]"
           >
             Forgot Password?
@@ -128,7 +153,11 @@ function Login() {
         </button>
       </form>
 
-      <AuthSecondaryActions otpLabel="Login with OTP" />
+      <AuthSecondaryActions
+        showOtp={false}
+        onGoogleCredential={handleGoogleCredential}
+        googleLoading={googleLoading}
+      />
 
       {/* Register link */}
       <p className="mt-4 text-center font-body text-[12.5px] text-[#3A2B24] sm:mt-5 sm:text-[13px] lg:text-[#202020]">

@@ -22,7 +22,14 @@ import {
   Users,
 } from "lucide-react";
 import { LogoMark, Navbar } from "@/components/layout/Navbar";
+import { PlanRequestModal, type RequestablePlan } from "@/components/pricing/PlanRequestModal";
 import { apiGet, resolveMedia } from "@/lib/api";
+import {
+  formatPeriodValue,
+  formatQuotaValue,
+  isUnlimitedPlan,
+  resolvePlanTheme,
+} from "@/lib/planThemes";
 
 const AGE_OPTIONS = ["18 - 25", "22 - 30", "26 - 35", "30 - 40", "40 - 50", "50 +"];
 const RELIGION_FALLBACK = ["Any", "Hindu", "Muslim", "Christian", "Sikh", "Jain", "Other"];
@@ -107,6 +114,7 @@ type PublicPlan = {
   name: string;
   price: number;
   period?: string;
+  color?: string | null;
   popular?: boolean;
   credits?: number;
   contact_quota?: number;
@@ -126,6 +134,9 @@ function Home() {
   const [featuredProfiles, setFeaturedProfiles] = useState<FeaturedMember[]>([]);
   const [featuredIdx, setFeaturedIdx] = useState(0);
   const [plans, setPlans] = useState<PublicPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState<RequestablePlan | null>(null);
+  const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
 
   const visibleCount = Math.min(4, featuredProfiles.length);
   const visibleFeatured = Array.from({ length: visibleCount }, (_, offset) =>
@@ -144,7 +155,8 @@ function Home() {
         const list = Array.isArray(res) ? res : (res.data ?? []);
         setPlans(list.filter((p) => p.is_active !== false));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setPlansLoading(false));
 
     apiGet<{ data?: FeaturedMember[] } | FeaturedMember[]>("/members/featured")
       .then(async (res) => {
@@ -240,9 +252,9 @@ function Home() {
                 <Sparkles className="h-5 w-5 text-[#F89F4D] animate-pulse" />
               </div>
               {[
-                { src: "/avatars/avatar_bride_white.png", alt: "Bride" },
-                { src: "/avatars/avatar_groom_maroon.png", alt: "Groom" },
-                { src: "/avatars/avatar_bride_green.png", alt: "Bride" },
+                { src: "/couple-hindu.jpg", alt: "Hindu Wedding Couple" },
+                { src: "/couple-muslim.jpg", alt: "Muslim Wedding Couple" },
+                { src: "/couple-christian.jpg", alt: "Christian Wedding Couple" },
               ].map((av) => (
                 <div
                   key={av.src}
@@ -515,7 +527,18 @@ function Home() {
                 return (
                   <div
                     key={p.userId}
-                    className="group flex flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() =>
+                      navigate({ to: "/profiles/$id", params: { id: String(p.userId) } })
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate({ to: "/profiles/$id", params: { id: String(p.userId) } });
+                      }
+                    }}
+                    className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-[#FAF3EA] p-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1"
                   >
                     <div className="relative aspect-[4/4.2] overflow-hidden rounded-xl bg-[#EFE2CF]">
                       <img
@@ -537,13 +560,6 @@ function Home() {
                         {[p.education || p.profession, p.city].filter(Boolean).join(", ") ||
                           "Verified Member"}
                       </p>
-                      <Link
-                        to="/profiles/$id"
-                        params={{ id: String(p.userId) }}
-                        className="mt-3 inline-flex items-center justify-center rounded-full border border-[#D4A36A] px-5 py-1.5 font-ui text-xs font-semibold text-[#5C2D16] transition-colors hover:border-[#E5A952] hover:bg-[#E5A952] hover:text-[#2D090F]"
-                      >
-                        View Profile
-                      </Link>
                     </div>
                   </div>
                 );
@@ -718,140 +734,128 @@ function Home() {
           </p>
 
           <div className="mt-8 grid grid-cols-1 gap-6 sm:mt-10 md:grid-cols-3 lg:gap-7">
-            {(plans.length > 0
-              ? plans
-              : [
-                  {
-                    id: 1,
-                    name: "Free",
-                    price: 0,
-                    period: "Forever",
-                    popular: false,
-                    credits: 0,
-                    contact_quota: 0,
-                    message_quota: 5,
-                    features: [
-                      "Create Profile & Upload Photos",
-                      "Browse Verified Profiles",
-                      "Send 5 Interests / Day",
-                      "Basic Partner Preferences",
-                    ],
-                  },
-                  {
-                    id: 2,
-                    name: "Gold",
-                    price: 1999,
-                    period: "3 Months",
-                    popular: true,
-                    credits: 30,
-                    contact_quota: 30,
-                    message_quota: 100,
-                    features: [
-                      "Unlimited Profile Views",
-                      "30 Verified Contact Numbers",
-                      "Direct Chat & Horoscope Match",
-                      "Priority Profile Highlighting",
-                    ],
-                  },
-                  {
-                    id: 3,
-                    name: "Royal Diamond",
-                    price: 4999,
-                    period: "6 Months",
-                    popular: false,
-                    credits: 100,
-                    contact_quota: 100,
-                    message_quota: 500,
-                    features: [
-                      "Everything in Gold Plan",
-                      "Unlimited Contact Views",
-                      "Dedicated Relationship Manager",
-                      "Top Search & Verified Badge",
-                    ],
-                  },
-                ]
-            ).map((plan) => {
-              const features = Array.isArray(plan.features) ? plan.features : [];
-              return (
+            {plansLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
                 <div
-                  key={plan.id}
-                  className={`relative flex flex-col justify-between rounded-2xl p-6 shadow-[0_16px_42px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1 sm:p-7 ${
-                    plan.popular
-                      ? "border-2 border-[#F89F4D] bg-[radial-gradient(circle_at_50%_20%,#FFF9F0_0%,#F6E8D5_65%,#E8D2BA_100%)] shadow-[0_0_40px_rgba(248,159,77,0.28)]"
-                      : "border border-[#E5C9A8]/50 bg-[#FAF3EA]"
-                  }`}
-                >
-                  {plan.popular && (
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#F89F4D] px-3.5 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#2D090F] shadow-md">
-                      Best Value
-                    </span>
-                  )}
-
-                  <div>
-                    <h3 className="text-center font-heading text-xl font-bold text-[#4A000E]">
-                      {plan.name}
-                    </h3>
-                    <div className="mt-3 flex items-baseline justify-center gap-1.5">
-                      <span className="font-heading text-3xl font-bold text-[#740018] sm:text-4xl">
-                        ₹{Number(plan.price).toLocaleString("en-IN")}
-                      </span>
-                      <span className="font-body text-xs text-[#6E564C]">
-                        / {plan.period || "3 Months"}
-                      </span>
-                    </div>
-
-                    {/* Credits & Quota Benefits */}
-                    {(Number(plan.credits) > 0 ||
-                      Number(plan.contact_quota) > 0 ||
-                      Number(plan.message_quota) > 0) && (
-                      <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                        {Number(plan.credits) > 0 && (
-                          <span className="rounded-full bg-[#740018]/10 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#740018]">
-                            {plan.credits} Credits
-                          </span>
-                        )}
-                        {Number(plan.contact_quota) > 0 && (
-                          <span className="rounded-full bg-[#F89F4D]/25 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#4A000E]">
-                            {plan.contact_quota} Contacts
-                          </span>
-                        )}
-                        {Number(plan.message_quota) > 0 && (
-                          <span className="rounded-full bg-[#740018]/10 px-2.5 py-0.5 font-ui text-[10px] font-bold text-[#740018]">
-                            {plan.message_quota} Messages
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="my-5 h-px bg-[#E5D7C6]" />
-
-                    <ul className="space-y-2.5">
-                      {features.map((feat) => (
-                        <li
-                          key={feat}
-                          className="flex items-start gap-2.5 font-body text-xs text-[#3A2B24] sm:text-[13px]"
-                        >
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A47133]" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    to="/register"
-                    className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-all sm:py-3 sm:text-sm ${
-                      plan.popular
-                        ? "bg-[#740018] text-white shadow-md hover:bg-[#5C0013]"
-                        : "border border-[#740018] text-[#740018] hover:bg-[#740018] hover:text-white"
+                  key={i}
+                  className="h-[420px] animate-pulse rounded-2xl border border-[#E5C9A8]/30 bg-[#FAF3EA]/15"
+                />
+              ))
+            ) : plans.length === 0 ? (
+              <div className="col-span-full rounded-2xl border border-[#E5C9A8]/30 bg-[#3B000B]/50 py-10 text-center font-body text-sm text-[#F5EBDD]/80">
+                Membership plans are currently unavailable. Please check back shortly.
+              </div>
+            ) : (
+              plans.map((plan) => {
+                const features = Array.isArray(plan.features) ? plan.features : [];
+                const unlimited = isUnlimitedPlan(plan);
+                const theme = resolvePlanTheme(plan.color, plan.popular, unlimited);
+                const photoLimit = Number(plan.price) > 0 ? 6 : 3;
+                return (
+                  <div
+                    key={plan.id}
+                    className={`relative flex flex-col justify-between overflow-hidden rounded-2xl p-6 shadow-[0_16px_42px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1 sm:p-7 ${theme.cardBg} ${
+                      unlimited
+                        ? "plan-gold-glow ring-2 ring-[#F89F4D]"
+                        : plan.popular
+                          ? "ring-2 ring-[#F89F4D]"
+                          : ""
                     }`}
                   >
-                    {plan.price === 0 ? "Get Started" : `Choose ${plan.name}`}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              );
-            })}
+                    {(unlimited || plan.popular) && (
+                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#F89F4D] px-3.5 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#2D090F] shadow-md">
+                        {unlimited ? "Unlimited" : "Best Value"}
+                      </span>
+                    )}
+
+                    <div>
+                      <div className={`rounded-xl px-4 py-3 text-center ${theme.headerBg}`}>
+                        <h3 className="font-heading text-xl font-bold text-[#F6DFC4]">
+                          {plan.name}
+                        </h3>
+                        <div className="mt-1.5 flex items-baseline justify-center gap-1.5">
+                          <span className="font-heading text-3xl font-bold text-[#F89F4D] sm:text-4xl">
+                            ₹{Number(plan.price).toLocaleString("en-IN")}
+                          </span>
+                          <span className="font-body text-xs text-[#F5EBDD]/80">
+                            / {formatPeriodValue(plan.period)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Exact Feature Counts */}
+                      <div className="mt-3 grid grid-cols-2 gap-1.5 text-center">
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white/85 px-2 py-1.5">
+                          <p className="font-heading text-xs font-bold text-[#740018]">
+                            {formatQuotaValue(plan.contact_quota)}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Contact Views
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white/85 px-2 py-1.5">
+                          <p className="font-heading text-xs font-bold text-[#740018]">
+                            {formatQuotaValue(plan.message_quota)}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Chat Sends
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white/85 px-2 py-1.5">
+                          <p className="font-heading text-xs font-bold text-[#740018]">
+                            {formatQuotaValue(plan.credits)}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Interest Sends
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-[#E5D7C6] bg-white/85 px-2 py-1.5">
+                          <p className="font-heading text-xs font-bold text-[#740018]">
+                            {photoLimit}
+                          </p>
+                          <p className="font-ui text-[9px] font-semibold uppercase text-[#6E564C]">
+                            Photos
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="my-5 h-px bg-[#E5D7C6]" />
+
+                      <ul className="space-y-2.5">
+                        {features.map((feat) => (
+                          <li
+                            key={feat}
+                            className="flex items-start gap-2.5 font-body text-xs text-[#3A2B24] sm:text-[13px]"
+                          >
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A47133]" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!token) {
+                          navigate({ to: "/login" });
+                          return;
+                        }
+                        setSelectedPlan(plan);
+                      }}
+                      className={`mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 font-ui text-xs font-semibold transition-all sm:py-3 sm:text-sm ${
+                        plan.popular
+                          ? "bg-[#740018] text-white shadow-md hover:bg-[#5C0013]"
+                          : "border border-[#740018] text-[#740018] hover:bg-[#740018] hover:text-white"
+                      }`}
+                    >
+                      {plan.price === 0 ? "Get Started" : `Choose ${plan.name}`}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </section>
@@ -977,13 +981,18 @@ function Home() {
                 </Link>
               </li>
               <li>
-                <Link to={"/help" as never} className="transition-colors hover:text-[#F89F4D]">
+                <Link to="/privacy" className="transition-colors hover:text-[#F89F4D]">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link to={"/help" as never} className="transition-colors hover:text-[#F89F4D]">
+                <Link to="/terms" className="transition-colors hover:text-[#F89F4D]">
                   Terms of Use
+                </Link>
+              </li>
+              <li>
+                <Link to="/refund" className="transition-colors hover:text-[#F89F4D]">
+                  No Refund Policy
                 </Link>
               </li>
             </ul>
@@ -1017,6 +1026,13 @@ function Home() {
           </p>
         </div>
       </footer>
+      {token && (
+        <PlanRequestModal
+          plan={selectedPlan}
+          token={token}
+          onClose={() => setSelectedPlan(null)}
+        />
+      )}
     </>
   );
 }

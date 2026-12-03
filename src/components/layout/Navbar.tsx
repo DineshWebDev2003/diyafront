@@ -13,20 +13,12 @@ const NAV = [
 ];
 
 export function LogoMark({ className }: { className?: string }) {
-  const heart =
-    "M0 12C-3 8 -12 3 -12 -5C-12 -11 -6.2 -14 -2.2 -11.2C-0.8 -10.2 0 -8.6 0 -8.6C0 -8.6 0.8 -10.2 2.2 -11.2C6.2 -14 12 -11 12 -5C12 3 3 8 0 12Z";
   return (
-    <svg viewBox="0 0 68 40" className={className} fill="none" aria-hidden="true">
-      <g
-        stroke="#F89F4D"
-        strokeWidth="4.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={heart} transform="translate(26 20) rotate(-26)" />
-        <path d={heart} transform="translate(42 20) rotate(26)" />
-      </g>
-    </svg>
+    <img
+      src="/brand-mark.webp"
+      alt="Diya Matrimony"
+      className={`object-contain ${className || "h-12 w-auto"}`}
+    />
   );
 }
 
@@ -41,7 +33,11 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:h-24 lg:px-10">
         {/* Logo */}
         <Link to="/" className="flex shrink-0 items-center gap-2.5">
-          <LogoMark className="h-8 w-auto sm:h-9 lg:h-11" />
+          <img
+            src="/logo.png"
+            alt="Diya Matrimony"
+            className="h-14 w-auto object-contain sm:h-16 lg:h-20"
+          />
           <span className="flex flex-col leading-none">
             <span className="font-heading text-lg font-semibold text-cream sm:text-xl lg:text-[27px]">
               Diya Matrimony
@@ -151,7 +147,11 @@ export function Navbar() {
                   onClick={() => setOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <LogoMark className="h-7 w-auto" />
+                  <img
+                    src="/logo.png"
+                    alt="Diya Matrimony"
+                    className="h-10 w-auto object-contain"
+                  />
                   <span className="font-heading text-base font-semibold text-cream">
                     Diya Matrimony
                   </span>

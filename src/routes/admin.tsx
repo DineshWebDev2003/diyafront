@@ -95,6 +95,7 @@ type AdminUser = {
     religion?: string | null;
     premium?: boolean;
     verified?: boolean;
+    featured?: boolean;
   } | null;
 };
 
@@ -153,6 +154,8 @@ function AdminPanelPage() {
       // ignore logout error
     } finally {
       localStorage.removeItem("admin_token");
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_role");
       setToken(null);
     }
   };
@@ -162,6 +165,8 @@ function AdminPanelPage() {
       <AdminLoginScreen
         onSuccess={(newToken) => {
           localStorage.setItem("admin_token", newToken);
+          localStorage.setItem("auth_token", newToken);
+          localStorage.setItem("auth_role", "admin");
           setToken(newToken);
         }}
       />
@@ -634,23 +639,49 @@ function DashboardTab({ token }: { token: string }) {
 
 function UsersTab({ token }: { token: string }) {
   const qc = useQueryClient();
+  const [userSubTab, setUserSubTab] = useState<"all" | "featured">("all");
   const [search, setSearch] = useState("");
   const [gender, setGender] = useState("all");
   const [selected, setSelected] = useState<number[]>([]);
   const [page, setPage] = useState(1);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["admin-users", token, search, gender, page],
+    queryKey: ["admin-users", token, userSubTab, search, gender, page],
     queryFn: () =>
       apiRequest<{
         data: AdminUser[];
         total?: number;
         last_page?: number;
+        meta?: { total?: number; last_page?: number; current_page?: number };
+        counts?: {
+          all?: number;
+          male?: number;
+          female?: number;
+          premium?: number;
+          premium_male?: number;
+          premium_female?: number;
+        };
       }>("/admin/users", {
         token,
-        params: { search, gender, page, per_page: 15 },
+        params: {
+          search,
+          gender,
+          featured: userSubTab === "featured" ? "yes" : undefined,
+          page,
+          per_page: 15,
+        },
       }),
   });
+
+  const { data: featuredCountData } = useQuery({
+    queryKey: ["admin-users-featured-count", token],
+    queryFn: () =>
+      apiRequest<{ total?: number; meta?: { total?: number } }>("/admin/users", {
+        token,
+        params: { featured: "yes", per_page: 1 },
+      }),
+  });
+  const featuredTotal = featuredCountData?.total ?? featuredCountData?.meta?.total ?? 0;
 
   const users = data?.data ?? [];
 
@@ -706,13 +737,86 @@ function UsersTab({ token }: { token: string }) {
       income: p.income || "",
       premium: Boolean(p.premium),
       verified: Boolean(p.verified),
+      featured: Boolean(p.featured),
       planId: u.active_subscription?.plan_id ?? null,
     });
     setUserFormOpen(true);
   };
 
+  const counts = data?.counts ?? {};
+  const lastPage = data?.last_page ?? data?.meta?.last_page ?? 1;
+
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-[#E5D7C6] bg-white p-3.5 shadow-xs">
+          <p className="font-ui text-[10px] font-semibold uppercase tracking-wider text-[#6E564C]">
+            Male Members
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-[#4A000E]">
+            {counts.male ?? 0}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E5D7C6] bg-white p-3.5 shadow-xs">
+          <p className="font-ui text-[10px] font-semibold uppercase tracking-wider text-[#6E564C]">
+            Female Members
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-[#4A000E]">
+            {counts.female ?? 0}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#F89F4D]/50 bg-[#FDF9F4] p-3.5 shadow-xs">
+          <p className="font-ui text-[10px] font-semibold uppercase tracking-wider text-[#740018]">
+            Male Premium
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-[#740018]">
+            {counts.premium_male ?? 0}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#F89F4D]/50 bg-[#FDF9F4] p-3.5 shadow-xs">
+          <p className="font-ui text-[10px] font-semibold uppercase tracking-wider text-[#740018]">
+            Female Premium
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-[#740018]">
+            {counts.premium_female ?? 0}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setUserSubTab("all");
+            setPage(1);
+            setSelected([]);
+          }}
+          className={`rounded-full px-4 py-1.5 font-ui text-xs font-semibold transition-colors ${
+            userSubTab === "all"
+              ? "bg-[#740018] text-white"
+              : "border border-[#DECBB8] bg-white text-[#4A000E]"
+          }`}
+        >
+          All Members
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setUserSubTab("featured");
+            setPage(1);
+            setSelected([]);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-ui text-xs font-semibold transition-colors ${
+            userSubTab === "featured"
+              ? "bg-[#740018] text-white"
+              : "border border-[#DECBB8] bg-white text-[#4A000E]"
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[#F89F4D]" />
+          Featured Profiles ({featuredTotal})
+        </button>
+      </div>
+
       <div className="flex flex-col gap-3 rounded-2xl border border-[#E5D7C6] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#DECBB8] bg-[#FAF3EA]/60 px-3 py-2">
           <Search className="h-4 w-4 text-[#846E65]" />
@@ -841,10 +945,35 @@ function UsersTab({ token }: { token: string }) {
                           Premium
                         </span>
                       )}
+                      {u.profile?.featured && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Featured
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="p-3 text-right">
                     <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiRequest(`/admin/users/${u.id}`, {
+                            method: "PUT",
+                            token,
+                            body: { featured: !u.profile?.featured },
+                          });
+                          qc.invalidateQueries({ queryKey: ["admin-users"] });
+                          qc.invalidateQueries({ queryKey: ["admin-users-featured-count"] });
+                        }}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition-colors ${
+                          u.profile?.featured
+                            ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                            : "border border-[#DECBB8] text-[#6E564C] hover:bg-[#FAF3EA]"
+                        }`}
+                        title="Toggle Featured Profile"
+                      >
+                        {u.profile?.featured ? "Featured ★" : "Feature"}
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditUser(u)}
@@ -867,6 +996,30 @@ function UsersTab({ token }: { token: string }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!isLoading && !error && lastPage > 1 && (
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded-full border border-[#D4A36A] bg-white px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+          >
+            Prev
+          </button>
+          <span className="font-ui text-xs font-medium text-[#6E564C]">
+            Page {page} of {lastPage}
+          </span>
+          <button
+            type="button"
+            disabled={page >= lastPage}
+            onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+            className="rounded-full border border-[#D4A36A] bg-white px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+          >
+            Next
+          </button>
         </div>
       )}
 

@@ -16,8 +16,9 @@ function redirectAfterLogin(data: AuthResponse) {
     return;
   }
   localStorage.setItem("auth_token", data.token);
-  const role = data.user?.role;
-  if (role && ["admin", "manager"].includes(role)) {
+  const role = data.user?.role ?? "member";
+  localStorage.setItem("auth_role", role);
+  if (["admin", "manager"].includes(role)) {
     localStorage.setItem("admin_token", data.token);
     window.location.href = "/admin";
     return;
@@ -27,6 +28,7 @@ function redirectAfterLogin(data: AuthResponse) {
     window.location.href = "/staff";
     return;
   }
+  localStorage.removeItem("admin_token");
   window.location.href = "/dashboard";
 }
 

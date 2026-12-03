@@ -435,13 +435,11 @@ function ProfilesPage() {
 
         {!isLoading && !error && data && data.data.length > 0 && (
           <>
-            <div className="mb-4 flex items-center justify-between text-xs text-[#F5EBDD]/75 sm:text-sm">
-              <span>
-                Showing <strong className="text-[#F89F4D]">{data.data.length}</strong> of{" "}
-                <strong className="text-[#F89F4D]">{data.meta.total}</strong> profiles
-                {isFetching ? " · updating…" : ""}
-              </span>
-            </div>
+            {isFetching && (
+              <div className="mb-4 text-xs text-[#F5EBDD]/75 sm:text-sm">
+                Updating profiles…
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-5">
               {data.data.map((m) => {
@@ -535,9 +533,6 @@ function ProfilesPage() {
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Previous
                 </button>
-                <span className="font-ui text-xs text-[#F5EBDD]/80">
-                  Page {data.meta.current_page} of {data.meta.last_page}
-                </span>
                 <button
                   type="button"
                   disabled={page >= data.meta.last_page}

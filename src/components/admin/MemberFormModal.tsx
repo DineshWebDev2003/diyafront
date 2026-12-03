@@ -29,6 +29,7 @@ export type MemberFormInitial = {
   income?: string;
   premium?: boolean;
   verified?: boolean;
+  featured?: boolean;
   planId?: number | null;
   family?: {
     father?: string;
@@ -104,6 +105,7 @@ export function MemberFormModal({
   const [planId, setPlanId] = useState<string>("");
   const [premium, setPremium] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [featured, setFeatured] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -145,6 +147,7 @@ export function MemberFormModal({
     setPlanId(initial?.planId ? String(initial.planId) : "");
     setPremium(Boolean(initial?.premium));
     setVerified(Boolean(initial?.verified));
+    setFeatured(Boolean(initial?.featured));
     setError(null);
   }, [open, initial]);
 
@@ -274,6 +277,7 @@ export function MemberFormModal({
         payload.role = role;
         payload.premium = premium || Boolean(planId);
         payload.verified = verified;
+        payload.featured = featured;
         if (planId) {
           payload.plan_id = Number(planId);
         } else if (isEdit) {
@@ -515,6 +519,15 @@ export function MemberFormModal({
                 className="accent-[#740018]"
               />
               Verified Profile
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-[#4A000E]">
+              <input
+                type="checkbox"
+                checked={featured}
+                onChange={(e) => setFeatured(e.target.checked)}
+                className="accent-[#740018]"
+              />
+              Featured Profile
             </label>
           </div>
         )}

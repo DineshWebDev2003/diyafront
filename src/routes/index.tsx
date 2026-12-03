@@ -161,13 +161,13 @@ function Home() {
     apiGet<{ data?: FeaturedMember[] } | FeaturedMember[]>("/members/featured")
       .then(async (res) => {
         const list = Array.isArray(res) ? res : (res.data ?? []);
-        if (list.length >= 4) {
+        if (list.length > 0) {
           setFeaturedProfiles(list);
         } else {
           const browse = await apiGet<{ data?: FeaturedMember[] }>("/members/browse", {
             per_page: 8,
           });
-          setFeaturedProfiles(browse.data ?? list);
+          setFeaturedProfiles(browse.data ?? []);
         }
       })
       .catch(() => {
@@ -754,7 +754,7 @@ function Home() {
                 return (
                   <div
                     key={plan.id}
-                    className={`relative flex flex-col justify-between overflow-hidden rounded-2xl p-6 shadow-[0_16px_42px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1 sm:p-7 ${theme.cardBg} ${
+                    className={`relative flex flex-col justify-between rounded-2xl p-6 shadow-[0_16px_42px_rgba(0,0,0,0.38)] transition-transform duration-300 hover:-translate-y-1 sm:p-7 ${theme.cardBg} ${
                       unlimited
                         ? "plan-gold-glow ring-2 ring-[#F89F4D]"
                         : plan.popular
@@ -763,7 +763,7 @@ function Home() {
                     }`}
                   >
                     {(unlimited || plan.popular) && (
-                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#F89F4D] px-3.5 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#2D090F] shadow-md">
+                      <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[#F89F4D] px-3.5 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#2D090F] shadow-md">
                         {unlimited ? "Unlimited" : "Best Value"}
                       </span>
                     )}

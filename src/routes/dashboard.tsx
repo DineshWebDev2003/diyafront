@@ -90,6 +90,22 @@ function DashboardPage() {
   const [showDrawer, setShowDrawer] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
+  const role = typeof window !== "undefined" ? localStorage.getItem("auth_role") : null;
+  if (typeof window !== "undefined" && token) {
+    if (role === "staff") {
+      navigate({ to: "/staff", replace: true });
+      return null;
+    }
+    if (
+      role === "admin" ||
+      role === "manager" ||
+      (role !== "member" && Boolean(localStorage.getItem("admin_token")))
+    ) {
+      navigate({ to: "/admin", replace: true });
+      return null;
+    }
+  }
+
   const handleLogout = async () => {
     try {
       if (token) await apiRequest("/auth/logout", { method: "POST", token });
@@ -97,6 +113,8 @@ function DashboardPage() {
       // ignore
     } finally {
       localStorage.removeItem("auth_token");
+      localStorage.removeItem("admin_token");
+      localStorage.removeItem("auth_role");
       setToken(null);
       navigate({ to: "/login" });
     }
@@ -617,9 +635,6 @@ function OverviewTab({
                 >
                   Prev
                 </button>
-                <span className="font-ui text-xs font-medium text-[#6E564C]">
-                  {recPage} / {totalPages}
-                </span>
                 <button
                   type="button"
                   disabled={recPage >= totalPages}
@@ -711,7 +726,7 @@ function MembersTab({ token }: { token: string }) {
         <div>
           <h2 className="font-heading text-lg font-bold text-[#4A000E]">Members</h2>
           <p className="font-body text-xs text-[#6E564C]">
-            {total} verified member{total === 1 ? "" : "s"} available
+            Browse verified member profiles
           </p>
         </div>
         <div className="relative">
@@ -831,9 +846,6 @@ function MembersTab({ token }: { token: string }) {
               >
                 Prev
               </button>
-              <span className="font-ui text-xs font-medium text-[#6E564C]">
-                {page} / {lastPage}
-              </span>
               <button
                 type="button"
                 disabled={page >= lastPage}
@@ -1795,6 +1807,8 @@ function MessagesTab({ token }: { token: string }) {
   const [text, setText] = useState("");
   const [upgradePopupMsg, setUpgradePopupMsg] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [receivedPage, setReceivedPage] = useState(1);
+  const [sentPage, setSentPage] = useState(1);
 
   const { data: dashData } = useQuery({
     queryKey: ["member-dashboard", token],
@@ -1808,13 +1822,21 @@ function MessagesTab({ token }: { token: string }) {
   });
 
   const { data: received } = useQuery({
-    queryKey: ["interests-received", token],
-    queryFn: () => apiRequest<{ data?: any[] }>("/interests/received", { token }),
+    queryKey: ["interests-received", token, receivedPage],
+    queryFn: () =>
+      apiRequest<{ data?: any[]; last_page?: number }>(
+        `/interests/received?page=${receivedPage}`,
+        { token },
+      ),
   });
 
   const { data: sent } = useQuery({
-    queryKey: ["interests-sent", token],
-    queryFn: () => apiRequest<{ data?: any[] }>("/interests/sent", { token }),
+    queryKey: ["interests-sent", token, sentPage],
+    queryFn: () =>
+      apiRequest<{ data?: any[]; last_page?: number }>(
+        `/interests/sent?page=${sentPage}`,
+        { token },
+      ),
   });
 
   const respondInterest = async (id: number, status: "accepted" | "rejected") => {
@@ -1970,6 +1992,7 @@ function MessagesTab({ token }: { token: string }) {
             subtitle="Browse profiles and send an interest to connect."
           />
         ) : (
+          <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-5">
             {sentList.map((item: any) => (
               <InterestCard
@@ -1999,6 +2022,27 @@ function MessagesTab({ token }: { token: string }) {
               </InterestCard>
             ))}
           </div>
+          {(sent?.last_page ?? 1) > 1 && (
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                disabled={sentPage <= 1}
+                onClick={() => setSentPage((p) => Math.max(1, p - 1))}
+                className="rounded-full border border-[#D4A36A] px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={sentPage >= (sent?.last_page ?? 1)}
+                onClick={() => setSentPage((p) => p + 1)}
+                className="rounded-full border border-[#D4A36A] px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
         ))}
 
       {subTab === "received" &&
@@ -2009,6 +2053,7 @@ function MessagesTab({ token }: { token: string }) {
             subtitle="When someone sends you an interest, it will appear here."
           />
         ) : (
+          <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-5">
             {receivedList.map((item: any) => (
               <InterestCard
@@ -2047,6 +2092,27 @@ function MessagesTab({ token }: { token: string }) {
               </InterestCard>
             ))}
           </div>
+          {(received?.last_page ?? 1) > 1 && (
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                disabled={receivedPage <= 1}
+                onClick={() => setReceivedPage((p) => Math.max(1, p - 1))}
+                className="rounded-full border border-[#D4A36A] px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={receivedPage >= (received?.last_page ?? 1)}
+                onClick={() => setReceivedPage((p) => p + 1)}
+                className="rounded-full border border-[#D4A36A] px-4 py-1.5 font-ui text-xs font-semibold text-[#4A000E] disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
         ))}
 
       {subTab === "chats" && (

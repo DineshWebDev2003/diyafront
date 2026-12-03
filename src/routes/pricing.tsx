@@ -66,8 +66,8 @@ function PricingPage() {
                   className="h-[430px] w-[84vw] max-w-[330px] shrink-0 snap-center animate-pulse rounded-2xl bg-[#FAF3EA]/15 sm:w-[320px]"
                 />
               ))
-            : plans.map((plan: any, idx: number) => {
-                const popular = Boolean(plan.popular || plan.is_popular || idx === 1);
+            : plans.map((plan: any) => {
+                const popular = Boolean(plan.popular || plan.is_popular);
                 const unlimited = isUnlimitedPlan(plan);
                 const theme = resolvePlanTheme(plan.color, popular, unlimited);
                 const credits = Number(plan.credits ?? 0);

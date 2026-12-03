@@ -147,10 +147,9 @@ function BrowsePage() {
 
         {!isLoading && !error && data && data.data.length > 0 && (
           <>
-            <p className="mb-5 font-body text-sm text-[#846E65]">
-              {data.meta.total} profile{data.meta.total === 1 ? "" : "s"} found
-              {isFetching ? " · updating…" : ""}
-            </p>
+            {isFetching && (
+              <p className="mb-4 font-body text-xs text-[#846E65]">Updating profiles…</p>
+            )}
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {data.data.map((m) => (
@@ -228,9 +227,6 @@ function BrowsePage() {
                   <ArrowLeft className="h-4 w-4" />
                   Prev
                 </button>
-                <span className="font-ui text-sm font-medium text-[#846E65]">
-                  Page {data.meta.current_page} of {data.meta.last_page}
-                </span>
                 <button
                   disabled={page >= data.meta.last_page}
                   onClick={() => setPage((p) => p + 1)}

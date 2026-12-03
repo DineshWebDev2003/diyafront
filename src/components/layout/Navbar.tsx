@@ -26,7 +26,17 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isLoggedIn =
-    typeof window !== "undefined" && Boolean(localStorage.getItem("auth_token"));
+    typeof window !== "undefined" &&
+    Boolean(localStorage.getItem("auth_token") || localStorage.getItem("admin_token"));
+  const role = typeof window !== "undefined" ? localStorage.getItem("auth_role") : null;
+  const dashboardTo =
+    role === "staff"
+      ? "/staff"
+      : role === "admin" ||
+          role === "manager" ||
+          (typeof window !== "undefined" && Boolean(localStorage.getItem("admin_token")))
+        ? "/admin"
+        : "/dashboard";
 
   return (
     <header className="absolute inset-x-0 top-0 z-50">
@@ -75,7 +85,7 @@ export function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           {isLoggedIn ? (
             <Link
-              to="/dashboard"
+              to={dashboardTo}
               className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] transition-colors hover:bg-gold/90"
             >
               <UserRound className="h-4 w-4" />
@@ -192,7 +202,7 @@ export function Navbar() {
               <div className="flex flex-col gap-2.5 border-t border-gold/20 p-5">
                 {isLoggedIn ? (
                   <Link
-                    to="/dashboard"
+                    to={dashboardTo}
                     onClick={() => setOpen(false)}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold px-5 py-2.5 font-ui text-sm font-semibold text-[#202020] shadow-md transition-colors hover:bg-gold/90"
                   >
